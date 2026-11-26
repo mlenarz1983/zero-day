@@ -1,0 +1,32 @@
+{
+  "name": "ZERO DAY — Thru-Hiking Field Sim",
+  "short_name": "ZERO DAY",
+  "description": "A gritty, educational Oregon Trail-style thru-hiking sim across 7 iconic long-distance trails with real GPS coordinates and elevation profiles.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#efe6d4",
+  "theme_color": "#233026",
+  "categories": ["games", "education", "travel"],
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

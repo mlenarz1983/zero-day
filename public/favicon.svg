@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="ZERO DAY Trail Blaze Emblem">
+  <!-- Weathered pine-ink stamp square -->
+  <rect x="2" y="2" width="60" height="60" rx="10" fill="#233026" stroke="#f2ead9" stroke-width="2.5"/>
+  <!-- Subtle USGS topographic contour rings -->
+  <path d="M8 46 Q20 34 32 39 T56 32" fill="none" stroke="#48614c" stroke-width="1.5" opacity="0.8"/>
+  <path d="M8 53 Q22 43 35 47 T56 42" fill="none" stroke="#48614c" stroke-width="1.5" opacity="0.65"/>
+  <path d="M10 18 Q24 10 38 14 T55 18" fill="none" stroke="#48614c" stroke-width="1.5" opacity="0.65"/>
+  <!-- Mountain ridge silhouette -->
+  <path d="M8 47 L22 25 L31 35 L43 17 L56 47 Z" fill="#18221a" stroke="#d9ccb2" stroke-width="1.4" stroke-linejoin="round"/>
+  <!-- Iconic 2x6 White Trail Blaze centered over the ridge -->
+  <rect x="26" y="13" width="12" height="32" rx="1.5" fill="#f5efe2" stroke="#18221a" stroke-width="1.8"/>
+  <!-- Slight weathered woodcut notch in the blaze -->
+  <path d="M26 26 L29 27 L26 28.5 Z" fill="#18221a"/>
+  <path d="M38 34 L34.5 35 L38 36.2 Z" fill="#18221a"/>
+  <!-- Rust-ochre stamp bar at bottom -->
+  <rect x="14" y="51" width="36" height="4.5" rx="1" fill="#c96238"/>
+</svg>
