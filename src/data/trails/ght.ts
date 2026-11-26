@@ -335,7 +335,7 @@ export const GHT_TRAIL: TrailConfig = {
           label: 'Press flat against the uphill rock wall and let the bells pass',
           sublabel: 'Correct Himalayan etiquette · safe',
           outcomeText: 'A huge furry flank brushes your jacket as the herder grins and calls out "Namaste!"',
-          delta: { morale: 8, specialGauge: 6 },
+          delta: { morale: 8, specialGauge: 6, grantTrailName: 'Yak Bell' },
         },
         {
           id: 'edge-side',
@@ -346,6 +346,33 @@ export const GHT_TRAIL: TrailConfig = {
           riskChance: 0.45,
           riskText: 'A startled lead yak swings its load wide, knocking you hard into the scree and cracking a trekking pole.',
           riskDelta: { body: -18, gear: -14, morale: -10 },
+        },
+      ],
+    },
+    {
+      id: 'ght-mani-snickers',
+      title: 'The $9 High-Altitude Snickers & Mani Wall',
+      category: 'culture',
+      biome: 'himalaya',
+      body: 'At 4,750 meters the stone trail splits around a long carved prayer-stone Mani Wall. Beyond it, a tiny teahouse shelf displays a single dust-covered Snickers bar priced at $9—carried six vertical thousand feet uphill on foot—beside steaming kettles of Sherpa garlic soup.',
+      loreNote:
+        'In Himalayan Buddhist regions, always walk CLOCKWISE (to the left) around stupas, chortens, and Mani walls—and remember prices climb with elevation because every calorie walked up on human or yak backs.',
+      choices: [
+        {
+          id: 'clockwise-garlic-soup',
+          label: 'Pass the Mani wall clockwise, spin the prayer wheels & buy hot garlic soup',
+          sublabel: 'Costs $10 · respects local faith · +Acclimatization & Morale',
+          requireCash: 10,
+          outcomeText: 'The yak-dung stove radiates bliss while local guides laugh and top off your mug with salted butter tea.',
+          delta: { cash: -10, body: 10, morale: 16, specialGauge: 12, grantTrailName: 'Garlic Soup' },
+        },
+        {
+          id: 'buy-luxury-snickers',
+          label: 'Splurge on the $9 Snickers & an extra round of Dal Bhat refills',
+          sublabel: 'Costs $24 · pure high-altitude morale fuel',
+          requireCash: 24,
+          outcomeText: 'Frozen chocolate that nearly breaks a molar, followed by three steaming ladles of lentils and rice. Worth every rupee.',
+          delta: { cash: -24, body: 14, morale: 20, foodDays: 1, grantTrailName: 'Dal Bhat' },
         },
       ],
     },

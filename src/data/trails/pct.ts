@@ -360,7 +360,7 @@ export const PCT_TRAIL: TrailConfig = {
       requiresSpecial: 'wildfire',
       body: 'An orange pyrocumulus cloud towers forty miles north. At the highway crossing, a Forest Service ranger tapes a fresh red closure order to the wooden kiosk—thirty miles of trail ahead are closed for active fire suppression.',
       loreNote:
-        'Climate-driven wildfire closures have become a defining modern reality of the PCT; respecting closures keeps crews safe and trails open.',
+        'Wildfire closures happen every single summer on the PCT; respecting closures keeps crews safe and forces creative hitching and flip-flop logistics.',
       choices: [
         {
           id: 'hitch-around',
@@ -376,6 +376,96 @@ export const PCT_TRAIL: TrailConfig = {
           sublabel: 'Purist cred · lungs & feet take a hit',
           outcomeText: 'Forty miles of asphalt and ash haze, wearing a damp buff over your mouth—pure grit.',
           delta: { body: -16, morale: -6, gear: -10, specialGauge: 14 },
+        },
+      ],
+    },
+    {
+      id: 'pct-fire-random-1',
+      title: 'Sudden Fire Closure — Oregon / Cascades Smoke Wall',
+      category: 'weather',
+      biome: 'storm',
+      body: 'You wake up to a blood-red sun and ash dusting your tent fly like gray snow. A passing trail runner checks satellite texts: a dry-lightning fire exploded overnight 25 miles ahead, closing the entire national forest corridor.',
+      loreNote:
+        'Almost no modern PCT hiker escapes fire season completely. "Hike Your Own Hike" means adapting fast when AQI crosses 350.',
+      choices: [
+        {
+          id: 'flip-flop-bus',
+          label: 'Catch a Trail Angel carpool & regional bus around the burn zone',
+          sublabel: 'Costs $55 · skips smoke · protects lungs',
+          requireCash: 55,
+          outcomeText: 'Four filthy hikers crammed into a minivan eating gas-station burritos—by nightfall you\'re breathing crisp pine air again.',
+          delta: { cash: -55, morale: 10, specialGauge: 10 },
+        },
+        {
+          id: 'wait-in-town-aqi',
+          label: 'Hole up in a trail town for 2 days hoping winds shift the smoke',
+          sublabel: '+2 days · costs $90 · burns Cascades snow window',
+          requireCash: 90,
+          outcomeText: 'Two days watching fire maps over diner coffee. The wind finally clears the pass, though winter is creeping closer.',
+          delta: { days: 2, cash: -90, body: 10, morale: 6 },
+        },
+        {
+          id: 'hike-alternate-ash',
+          label: 'Route onto a brutal 40-mile forest-road alternate along the smoke fringe',
+          sublabel: 'Free · hard on lungs & shoes · purist pride',
+          outcomeText: 'Ash-coated calves and a raspy cough, yet you keep an unbroken line north.',
+          delta: { body: -14, gear: -12, morale: -4, specialGauge: 12 },
+        },
+      ],
+    },
+    {
+      id: 'pct-fire-random-2',
+      title: 'Red Flag Warning & Ridge Evacuation',
+      category: 'weather',
+      biome: 'desert',
+      body: 'Hot 45 mph Santa Ana gusts whip dry chaparral across the trail. A helicopter thumps low overhead carrying a Bambi Bucket toward a bright orange glow cresting two ridges east.',
+      loreNote:
+        'During Red Flag Warnings, stoves with open flames are banned and fires can sprint uphill faster than any human can run.',
+      choices: [
+        {
+          id: 'bail-highway-fast',
+          label: 'Drop straight down the escape trail to the highway with zero hesitation',
+          sublabel: 'Safe · +1 day reroute · smart backcountry call',
+          outcomeText: 'You catch a ride from a CalFire volunteer who hands you two ice-cold Gatorades and drops you safely ahead of the line.',
+          delta: { days: 1, water: 35, morale: 8, specialGauge: 14 },
+        },
+        {
+          id: 'sprint-crest-fire',
+          label: 'Try to out-hike the smoke flank over the high saddle before evening',
+          sublabel: 'Reckless · dangerous smoke & heat risk',
+          outcomeText: 'Heart hammering in blinding haze, you clear the saddle minutes before rangers close the gate behind you.',
+          delta: { body: -18, water: -25, morale: -10 },
+          riskChance: 0.36,
+          riskText: 'Shifting gusts trap the saddle in blinding smoke. Fire crews pull you off the ridge by truck, ending your season.',
+          riskDelta: { body: -50, morale: -30 },
+          fatalOnRisk: true,
+        },
+      ],
+    },
+    {
+      id: 'pct-cajon-mcdonalds',
+      title: 'Mile 342 — The Cajon Pass McDonald\'s Pilgrimage',
+      category: 'culture',
+      biome: 'desert',
+      body: 'After 342 miles of desert dust, the PCT drops straight to an interstate overpass with the glowing Golden Arches half a mile away. Inside, twelve feral thru-hikers occupy every outlet booth surrounded by towers of crumpled wrappers.',
+      loreNote:
+        'The Cajon Pass McDonald\'s is one of the most celebrated shrines of PCT hiker-trash culture—where hikers famously attempt the 4,000-calorie sitting.',
+      choices: [
+        {
+          id: 'order-everything',
+          label: 'Order 3 McDoubles, large fries, two apple pies & a milkshake',
+          sublabel: 'Costs $18 · massive Morale & Hiker Hunger relief',
+          requireCash: 18,
+          outcomeText: 'A passing trucker stares in quiet awe as you polish off the last fry and pack two cold cheeseburgers into your hipbelt for dinner.',
+          delta: { cash: -18, body: 12, morale: 20, foodDays: 1, water: 35, grantTrailName: 'McDouble' },
+        },
+        {
+          id: 'charge-coffee-go',
+          label: 'Grab an iced coffee, charge your powerbank for 45 minutes, and climb out',
+          sublabel: 'Costs $6 · quick turnaround',
+          requireCash: 6,
+          outcomeText: 'Cool AC, 100% battery, and back onto sandy singletrack before sunset.',
+          delta: { cash: -6, morale: 8, gear: 5 },
         },
       ],
     },

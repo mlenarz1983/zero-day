@@ -310,7 +310,7 @@ export const AT_TRAIL: TrailConfig = {
           sublabel: 'Costs $9 · huge Morale & Trail Cred · brain freeze',
           requireCash: 9,
           outcomeText: 'Your teeth ache, your stomach is a glacier, and you earn the ceremonial wooden spoon to thunderous applause.',
-          delta: { cash: -9, morale: 26, body: -5, foodDays: 1, specialGauge: 12 },
+          delta: { cash: -9, morale: 26, body: -5, foodDays: 1, specialGauge: 12, grantTrailName: 'Brain Freeze' },
         },
         {
           id: 'split-pint',
@@ -399,6 +399,57 @@ export const AT_TRAIL: TrailConfig = {
           sublabel: 'Uses 0.5 food · big Morale boost',
           outcomeText: 'They were ready to quit at the next gap. By sunrise, they\'re laced up and smiling.',
           delta: { foodDays: -0.5, morale: 20, specialGauge: 12 },
+        },
+      ],
+    },
+    {
+      id: 'at-aqua-blaze',
+      title: 'Purist White-Blaze vs. Shenandoah "Aqua-Blaze"',
+      category: 'culture',
+      biome: 'green-tunnel',
+      body: 'In Front Royal, half your trail family is renting canoes to "Aqua-Blaze" 60 miles down the Shenandoah River—beer coolers strapped to the gunwales—while the purists argue loudly over what counts as a true thru-hike.',
+      loreNote:
+        'AT blazes have their own dictionary: White-Blazing (walking every mile), Blue-Blazing (taking scenic shortcuts), Yellow-Blazing (hitching past road sections), and Aqua-Blazing (paddling the Shenandoah).',
+      choices: [
+        {
+          id: 'stay-white-blaze',
+          label: 'Stay a stubborn White-Blaze purist—every root, every mile on foot',
+          sublabel: '+Grit · harder on knees · unmatched bragging rights',
+          outcomeText: 'Sweaty, dusty, and completely continuous from Springer to Maine. Nobody can put an asterisk on your walk.',
+          delta: { body: -6, morale: 12, specialGauge: 14 },
+        },
+        {
+          id: 'join-aqua-blaze',
+          label: 'Split a canoe rental and float the Shenandoah with the tramily',
+          sublabel: 'Costs $45 · huge Morale & foot recovery',
+          requireCash: 45,
+          outcomeText: 'Two lazy days sunburning your shins and floating past bald eagles. "Hike your own hike," you toast.',
+          delta: { cash: -45, body: 14, morale: 24 },
+        },
+      ],
+    },
+    {
+      id: 'at-shelter-mice',
+      title: '2:00 AM Shelter Mice & Chainsaw Snoring',
+      category: 'trail',
+      biome: 'green-tunnel',
+      body: 'You\'re wedged shoulder-to-shoulder on the plywood shelf of an 8-bunk AT shelter. To your left, a veteran nicknamed "Diesel" snores at 95 decibels; overhead, two fearless shelter mice tightrope-walk your food-hang cable.',
+      loreNote:
+        'AT shelters are famous for "mouse-hangs" (overhead wires with pierced aluminum pie-pans as baffles) and the nightly chorus of snoring, crinkling NeoAir pads, and rodent parkour.',
+      choices: [
+        {
+          id: 'earplugs-hang-pie',
+          label: 'Rig a soda-can baffle on the wire, jam in foam earplugs & ride it out',
+          sublabel: 'Veteran shelter craft · dry sleep',
+          outcomeText: 'A mouse bounces cleanly off your soda-can baffle at 3 AM and retreats defeated. You sleep until dawn.',
+          delta: { body: 8, morale: 8, specialGauge: 10 },
+        },
+        {
+          id: 'bivy-outside',
+          label: 'Drag your pad outside onto the picnic table under the stars',
+          sublabel: 'Peaceful sleep · damp morning dew',
+          outcomeText: 'Quiet whip-poor-wills and fireflies overhead—though your quilt is soaked with Virginia dew by sunrise.',
+          delta: { morale: 12, gear: -6 },
         },
       ],
     },

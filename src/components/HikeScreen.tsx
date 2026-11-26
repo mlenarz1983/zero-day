@@ -8,6 +8,7 @@ import {
   resolveEventChoice,
   resolveMicroGame,
   scaleCurrency,
+  vetoTrailName,
   type TownActionKind,
 } from '../engine/simulation';
 import { listRegisterNotes } from '../engine/storage';
@@ -189,6 +190,16 @@ export function HikeScreen({ trail, run, onUpdateRun, onOpenSaves, onExitToTitle
                   }}
                 >
                   Accept &ldquo;{run.trailNameCandidate.name}&rdquo; (+6 Morale)
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => {
+                    hapticTap();
+                    onUpdateRun(vetoTrailName(run));
+                  }}
+                >
+                  Veto (Wait for Another)
                 </button>
                 <input
                   type="text"
@@ -469,11 +480,18 @@ export function HikeScreen({ trail, run, onUpdateRun, onOpenSaves, onExitToTitle
             </ul>
           </div>
 
-          {/* Compact Pack & Signature Reminder */}
+          {/* Compact Pack & Trail Identity */}
           <div className="zine-sheet">
-            <div className="section-label">Kit &amp; Trail Rule</div>
-            <div className="mono" style={{ fontSize: '0.75rem', marginBottom: '0.35rem' }}>
-              <strong>{arch.name}</strong>
+            <div className="section-label">Trail Name &amp; Kit</div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', alignItems: 'center', marginBottom: '0.45rem' }}>
+              {run.trailName ? (
+                <span className="stamp-tag stamp-accent">Trail Name: &ldquo;{run.trailName}&rdquo;</span>
+              ) : (
+                <span className="stamp-tag">Trail Name: Unchristened</span>
+              )}
+              <span className="mono" style={{ fontSize: '0.74rem' }}>
+                <strong>{arch.name}</strong>
+              </span>
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem', marginBottom: '0.55rem' }}>
               {run.gearIds.map((gid) => {

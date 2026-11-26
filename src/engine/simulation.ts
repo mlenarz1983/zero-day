@@ -318,14 +318,35 @@ function selectEventForWaypoint(
     return [unseenTrailSpecial[0], rngState];
   }
 
-  // Trigger an event on ~75% of legs so every run hits rich decisions in ~15-20 mins
+  // Dynamic PCT random wildfire season challenge (CA/OR/WA legs past Mile 300)
+  if (trail.id === 'pct' && wp.distance >= 350) {
+    const unseenFires = trail.events.filter(
+      (e) =>
+        !run.eventsSeen.includes(e.id) &&
+        (e.id === 'pct-fire-random-1' || e.id === 'pct-fire-random-2')
+    );
+    if (unseenFires.length > 0) {
+      const [fireRoll, sFire] = nextRandom(rngState);
+      if (fireRoll < 0.28) {
+        const [pickedFire, sFire2] = pickFrom(unseenFires, sFire);
+        return [pickedFire, sFire2];
+      }
+      rngState = sFire;
+    }
+  }
+
+  // Trigger an event on ~82% of legs so every run hits rich decisions in ~15-20 mins
   const [roll, s1] = nextRandom(rngState);
-  if (roll > 0.82 && run.waypointIndex < trail.waypoints.length - 1) {
+  if (roll > 0.85 && run.waypointIndex < trail.waypoints.length - 1) {
     return [null, s1];
   }
 
   const unseenTrail = trail.events.filter(
-    (e) => !run.eventsSeen.includes(e.id) && !e.requiresSpecial
+    (e) =>
+      !run.eventsSeen.includes(e.id) &&
+      !e.requiresSpecial &&
+      e.id !== 'pct-fire-random-1' &&
+      e.id !== 'pct-fire-random-2'
   );
   const unseenShared = SHARED_EVENTS.filter((e) => !run.eventsSeen.includes(e.id));
 
@@ -350,7 +371,7 @@ function selectEventForWaypoint(
     };
   };
 
-  if (unseenTrail.length > 0 && roll < 0.5) {
+  if (unseenTrail.length > 0 && roll < 0.52) {
     const [picked, s2] = pickFrom(unseenTrail, s1);
     return [picked, s2];
   }
@@ -364,6 +385,61 @@ function selectEventForWaypoint(
   }
   return [null, s1];
 }
+
+const TRAIL_CAMP_MENUS: Record<TrailId, readonly string[]> = {
+  at: [
+    'Camp menu: Ramen Bomb thickened with Idahoan mashed potatoes & crushed Cheetos.',
+    'Camp menu: Crunchy peanut butter scooped straight from the plastic jar with a tortilla.',
+    'Camp menu: Lukewarm Knorr Spanish Rice with a foil tuna packet & stolen diner hot sauce.',
+    'Camp menu: Two gas-station Honey Buns smashed flat at the bottom of your food bag.',
+  ],
+  pct: [
+    'Camp menu: Cold-soaked refried beans & Fritos shaking in a scratched Talenti gelato jar.',
+    'Camp menu: Peanut butter, melted M&Ms, and olive oil rolled inside a flour tortilla.',
+    'Camp menu: Crushed chili-lime ramen mixed with instant potatoes & dehydrated cheese.',
+    'Camp menu: Half a bag of gummy worms, a warm Snickers, and electrolyte sludge.',
+  ],
+  cdt: [
+    'Camp menu: Ramen Bomb with pepperoni chunks, crushed corn chips, and mystery spice dust.',
+    'Camp menu: Peanut butter on a slightly stale tortilla plus half a squashed Snickers.',
+    'Camp menu: Rehydrated chili mac eaten straight out of a Ziploc freezer bag.',
+    'Camp menu: Two gas-station beef sticks and a fistful of warm trail mix.',
+  ],
+  'te-araroa': [
+    'Camp menu: Backcountry Cuisine lamb curry washed down with billy tea & ginger nuts.',
+    'Camp menu: Cold Four Square steak-and-cheese pie carried six hours in your hipbelt.',
+    'Camp menu: Half a block of Whitaker\'s peanut slab & instant noodles in a DOC hut.',
+    'Camp menu: Peanut butter on squashed wraps with two honesty-box feijoas.',
+  ],
+  ght: [
+    'Camp menu: Steaming brass plate of Dal Bhat—and you shamelessly accepted free thirds.',
+    'Camp menu: Sherpa garlic soup, Tibetan fried bread, and salty yak butter tea.',
+    'Camp menu: Instant Wai-Wai noodles eaten dry like crisps at 4,900 meters.',
+    'Camp menu: Tsampa (roasted barley flour) kneaded with hot tea by the yak-dung stove.',
+  ],
+  shikoku: [
+    'Camp menu: Lawson tuna-mayo onigiri, hot Boss coffee, and two osettai mikan oranges.',
+    'Camp menu: ¥300 handmade Sanuki udon bowl slurped beside a rural temple gate.',
+    'Camp menu: Convenience-store curry bun, Pocari Sweat, and red bean dorayaki.',
+    'Camp menu: Piping-hot canned corn potage soup from a misty roadside vending machine.',
+  ],
+  kungsleden: [
+    'Camp menu: Rye knäckebröd slathered in Kalles Kaviar smoked cod roe from a blue tube.',
+    'Camp menu: Reindeer stew heated over a camp stove after a 90°C STF birch-wood sauna.',
+    'Camp menu: Freeze-dried moose pasta, warm lingonsaft, and a pocket cinnamon bun (kanelbulle).',
+    'Camp menu: Cloudberry jam on crispy waffles with strong dark Swedish fika coffee.',
+  ],
+};
+
+const TRAIL_RESUPPLY_TEXT: Record<TrailId, string> = {
+  at: 'Stuffed your pack with 4 days of Ramen Bombs, crunchy peanut butter, Pop-Tarts, tortillas, and Honey Buns.',
+  pct: 'Loaded up on cold-soak beans, tortillas, peanut butter jars, Fritos, Snickers, and electrolyte packets.',
+  cdt: 'Raided the small-town aisle for instant potatoes, pepperoni, tuna packets, peanut butter, and cheap ramen.',
+  'te-araroa': 'Hit the local Four Square for steak-and-cheese pies, Whitaker\'s chocolate, wraps, oats, and tuna sachets.',
+  ght: 'Restocked trekking rations: Wai-Wai noodles, dried yak cheese, roasted barley tsampa, and high-altitude Snickers.',
+  shikoku: 'Stocked up at the local konbini: tuna-mayo onigiri, Pocari Sweat, calorie blocks, and temple stamp coins.',
+  kungsleden: 'Raided the STF mountain shop for crispbread, Kalles Kaviar tubes, reindeer stew, oats, and kanelbullar.',
+};
 
 export function advanceLeg(run: RunState): RunState {
   if (run.status !== 'active' || run.activeEvent || run.pendingMicroGame) return run;
@@ -525,10 +601,13 @@ export function advanceLeg(run: RunState): RunState {
     }
   }
 
+  const [campMenu, rng4] = pickFrom(TRAIL_CAMP_MENUS[trail.id], applied.rngState);
+  applied.rngState = rng4;
+
   const legSummaryText =
     nextIndex === trail.waypoints.length - 1
       ? `Final push complete! You arrived at ${nextWp.name} (${nextWp.distance.toLocaleString()} ${trail.distanceUnit}) on ${formatDayOfYear(applied.dayOfYear)}.`
-      : `Hiked ${legDist} ${trail.distanceUnit} in ${legDays} days (${weather}) to ${nextWp.name} (${nextWp.elevationFt.toLocaleString()} ft).`;
+      : `Hiked ${legDist} ${trail.distanceUnit} in ${legDays} days (${weather}) to ${nextWp.name} (${nextWp.elevationFt.toLocaleString()} ft). ${campMenu}`;
 
   const updated: RunState = {
     ...applied,
@@ -593,7 +672,9 @@ export function resolveEventChoice(run: RunState, choice: EventChoice): RunState
     // Signature gauge and archetype/medkit slightly improve survival odds
     if (run.specialGauge >= 70) effectiveRisk *= 0.72;
     if (hasGearTag(run, 'medkit') && ev.category === 'body') effectiveRisk *= 0.65;
-    if (run.archetypeId === 'dirtbag' && ev.id === 'shared-hiker-box') effectiveRisk *= 0.5;
+    if (run.archetypeId === 'dirtbag' && (ev.id === 'shared-hiker-box' || ev.id === 'shared-dumpster-dive')) {
+      effectiveRisk *= 0.45;
+    }
     triggeredRisk = roll < effectiveRisk;
   }
 
@@ -606,9 +687,19 @@ export function resolveEventChoice(run: RunState, choice: EventChoice): RunState
     trail
   );
 
+  // If this memorable choice earned a Trail Name (and hiker doesn't have one yet), offer it immediately!
+  let trailNameCandidate = next.trailNameCandidate;
+  if (!next.trailName && chosenDelta.grantTrailName) {
+    trailNameCandidate = {
+      name: chosenDelta.grantTrailName,
+      reason: `Earned right after "${ev.title}" — word spread fast down the trail.`,
+    };
+  }
+
   const wp = trail.waypoints[next.waypointIndex];
   const withLog: RunState = {
     ...next,
+    trailNameCandidate,
     lastOutcome: {
       title: triggeredRisk ? `Rough Turn — ${ev.title}` : ev.title,
       text: chosenText,
@@ -757,7 +848,7 @@ export function performTownAction(run: RunState, action: TownActionKind): RunSta
     if (run.cash < cost) return run;
     delta = { cash: -cost, foodDays: 4, water: 100, morale: 4 };
     title = `Resupplied in ${wp.name}`;
-    text = 'Stuffed your pack with ramen, peanut butter, tortillas, trail mix, and real electrolytes.';
+    text = TRAIL_RESUPPLY_TEXT[trail.id];
   } else if (action === 'zero-day') {
     const cost = scaleCurrency(70, trail);
     if (run.cash < cost) return run;
@@ -817,5 +908,12 @@ export function acceptTrailName(run: RunState, customName?: string): RunState {
       },
       ...run.log,
     ].slice(0, 60),
+  };
+}
+
+export function vetoTrailName(run: RunState): RunState {
+  return {
+    ...run,
+    trailNameCandidate: null,
   };
 }

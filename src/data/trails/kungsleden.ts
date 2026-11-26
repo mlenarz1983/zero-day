@@ -262,11 +262,11 @@ export const KUNGSLEDEN_TRAIL: TrailConfig = {
       choices: [
         {
           id: 'sauna-full',
-          label: 'Pay the hut day-fee, roast at 90°C, and leap into the ice water',
-          sublabel: 'Costs kr 220 · huge Body, Morale & Warmth boost',
+          label: 'Haul river water, fire the birch stove to 90°C & sprint into the 4°C glacier lake',
+          sublabel: 'Costs kr 220 · authentic Swedish bastu · huge recovery',
           requireCash: 220,
-          outcomeText: 'Your skin tingles electric under the midnight sun. You feel ten years younger.',
-          delta: { cash: -220, body: 18, morale: 22, specialGauge: 18, clearCondition: 'Exhausted' },
+          outcomeText: 'Steam hisses off the glowing rocks, you leap screaming into liquid ice, and climb back onto the pier buzzing under the midnight sun.',
+          delta: { cash: -220, body: 20, morale: 24, specialGauge: 20, clearCondition: 'Exhausted', grantTrailName: 'Bastu' },
         },
         {
           id: 'wild-camp-free',
@@ -274,6 +274,58 @@ export const KUNGSLEDEN_TRAIL: TrailConfig = {
           sublabel: 'Free · peaceful midnight sun',
           outcomeText: 'Under Sweden\'s Right to Roam, you pitch quietly among dwarf birch without leaving a trace.',
           delta: { morale: 10, specialGauge: 8 },
+        },
+      ],
+    },
+    {
+      id: 'kl-sauna-firewood',
+      title: 'STF Hut Sauna Etiquette & Lingonsaft',
+      category: 'culture',
+      biome: 'arctic-tundra',
+      body: 'The hut warden welcomes you with a mug of warm red lingonberry juice (lingonsaft). The timber bastu (sauna) by the glacial stream is hot—men\'s hour, women\'s hour, then mixed Swedish sauna—and the unwritten rule is you haul two buckets of cold river water and split birch kindling for the next hiker.',
+      loreNote:
+        'Sauna culture is the beating heart of Kungsleden: STF mountain huts like Abiskojaure, Alesjaure, Sälka, and Aktse feature wood-fired saunas where hikers wash off days of Lapland bog mud together.',
+      choices: [
+        {
+          id: 'chop-steam-plunge',
+          label: 'Split birch logs, haul cold buckets & do three sauna-to-river rounds',
+          sublabel: 'Costs kr 180 · +Body · +Morale · +Warmth',
+          requireCash: 180,
+          outcomeText: 'Birch-leaf steam clears every ache in your calves. Over warm lingonsaft afterward, a Swedish veteran teaches you where the best cloudberry patches grow.',
+          delta: { cash: -180, body: 18, morale: 22, specialGauge: 18, grantTrailName: 'Birch Steam' },
+        },
+        {
+          id: 'fika-kalles-kaviar',
+          label: 'Skip the steam—raid the hut shop for cinnamon buns, coffee & Kalles Kaviar',
+          sublabel: 'Costs kr 140 · Swedish fika + iconic tube fish-roe on crispbread',
+          requireCash: 140,
+          outcomeText: 'Squeezing salty smoked cod roe out of a blue toothpaste tube onto rye knäckebröd feels deeply wrong—and strangely delicious after 22 km.',
+          delta: { cash: -140, foodDays: 1.5, morale: 16, body: 6, grantTrailName: 'Kalles' },
+        },
+      ],
+    },
+    {
+      id: 'kl-midnight-sun',
+      title: '2:30 AM Midnight Sun Time Warp',
+      category: 'weather',
+      biome: 'arctic-tundra',
+      body: 'You unzip your tent after a nap to golden sunshine bathing the granite walls and pack up thinking it\'s mid-afternoon—then glance at your watch: it\'s 2:30 AM. Nobody else is awake for twenty kilometers.',
+      loreNote:
+        'Above the Arctic Circle (66°33\'N) in early summer, the sun never dips below the horizon—turning Kungsleden into a surreal 24-hour hiking playground.',
+      choices: [
+        {
+          id: 'hike-golden-night',
+          label: 'Brew strong coffee and hike 15 silent km through the golden Arctic night',
+          sublabel: 'Zero mosquitoes · surreal beauty · +Morale',
+          outcomeText: 'Glassy mirror lakes, silent red-throated loons, and zero bugs in the cool 3 AM air. Pure Arctic euphoria.',
+          delta: { body: -4, morale: 22, specialGauge: 12, grantTrailName: 'Midnight Sun' },
+        },
+        {
+          id: 'buff-sleep',
+          label: 'Pull your wool buff over your eyes and force yourself to sleep 4 more hours',
+          sublabel: 'Smart recovery · restores Body',
+          outcomeText: 'Your circadian rhythm is still completely baffled, but your legs wake up fresh.',
+          delta: { body: 12, morale: 6 },
         },
       ],
     },

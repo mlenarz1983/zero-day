@@ -361,5 +361,30 @@ export const CDT_TRAIL: TrailConfig = {
         },
       ],
     },
+    {
+      id: 'cdt-pickup-hitch',
+      title: '40-Mile Ranch Hitch in the Back of a Pickup',
+      category: 'culture',
+      biome: 'rockies',
+      body: 'Your thumb has been out on a windswept two-lane Wyoming highway for ninety minutes. Finally a dusty F-250 rumbles to a halt—a rancher leans out grinning: "Hop in the bed with Buster, I\'m headed straight to the feed store."',
+      loreNote:
+        'CDT resupply towns sit 15 to 45 miles off trail. Mastering the rural ranch hitch—and riding shotgun with a friendly cattle dog—is a core CDT survival skill.',
+      choices: [
+        {
+          id: 'ride-with-dog',
+          label: 'Toss your pack in the bed, scratch Buster\'s ears & enjoy the wind',
+          sublabel: 'Free · fast resupply · +Morale',
+          outcomeText: 'Buster licks the trail salt off your knees the whole ride into town. The rancher even buys you a cup of diner coffee.',
+          delta: { morale: 16, body: 6, specialGauge: 8, grantTrailName: 'Tailgate' },
+        },
+        {
+          id: 'walk-gravel',
+          label: 'Politely pass and hike the dusty shoulder to keep pure footsteps',
+          sublabel: 'Brutal on feet · +Nav/Purist cred',
+          outcomeText: 'Your heels scream on the chip-seal asphalt, but nobody can call you a yellow-blazer.',
+          delta: { body: -10, gear: -8, specialGauge: 10 },
+        },
+      ],
+    },
   ],
 };

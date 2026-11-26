@@ -2,6 +2,125 @@ import type { TrailEvent } from '../types/game';
 
 export const SHARED_EVENTS: TrailEvent[] = [
   {
+    id: 'shared-ramen-bomb',
+    title: 'Peak Hiker-Trash Fine Dining',
+    category: 'culture',
+    body: 'Starving at dusk, you stare into your food bag: one crushed brick of chicken ramen, half a pouch of instant mashed potatoes, a warm foil tuna packet, three stolen gas-station mayo sachets, and a half-empty jar of crunchy peanut butter.',
+    loreNote:
+      'The "Ramen Bomb" (instant ramen thickened with instant mashed potatoes) plus peanut butter eaten straight from the jar is the unofficial Michelin-star diet of American thru-hiking.',
+      choices: [
+      {
+        id: 'cook-ramen-bomb',
+        label: 'Fuse the Ramen Bomb + tuna + mayo into a 1,400-calorie concrete brick',
+        sublabel: 'Pure hiker trash · big Body & Morale boost · uses 0.5d food',
+        outcomeText: 'It looks like wet drywall spackle and tastes like pure salvation. Your legs stop cramping immediately.',
+        delta: { foodDays: -0.5, body: 12, morale: 10, grantTrailName: 'Ramen Bomb' },
+      },
+      {
+        id: 'pb-spoon-dinner',
+        label: 'Too tired to boil—eat half a jar of peanut butter with crushed Fritos',
+        sublabel: 'No fuel needed · sticky roof-of-mouth · saves water',
+        outcomeText: 'You scrape the jar clean with a long titanium spoon, knuckles caked in trail dust. Peak dirtbag efficiency.',
+        delta: { foodDays: -0.5, body: 8, morale: 7, water: -8, grantTrailName: 'PB Spoon' },
+      },
+      {
+        id: 'cold-soak-slop',
+        label: 'Cold-soak lukewarm beans in your scratched Talenti gelato jar',
+        sublabel: 'Ultralight purist cred · mild psychological damage',
+        outcomeText: 'Tastes vaguely of beige paste and regret, yet somehow you feel morally superior to everyone with a stove.',
+        delta: { foodDays: -0.4, body: 5, morale: -3, specialGauge: 6, grantTrailName: 'Cold Soak' },
+      },
+    ],
+  },
+  {
+    id: 'shared-dumpster-dive',
+    title: 'Closing-Time Bakery & Dumpster Raid',
+    category: 'town',
+    body: 'You\'re rolling into town lean on cash at 8:55 PM. Out back behind the local bakery and market, a clean cardboard box sits beside the dumpster—packed with warm day-old sourdough loaves, slightly squished bear claws, and six bruised apples.',
+    loreNote:
+      'From "white-blazing" towns to small mountain groceries, broke dirtbag thru-hikers have a long, proud tradition of politely asking bakeries for day-olds—or rescuing clean sealed food from the back alley.',
+    choices: [
+      {
+        id: 'raid-bakery-box',
+        label: 'Score the clean bakery box & stuff your pack with bear claws',
+        sublabel: 'Free · +2.5d Food · small questionable-stomach risk',
+        outcomeText: 'Jackpot! Still-warm cinnamon rolls and three loaves of sourdough. You eat like a medieval king on the curb.',
+        delta: { foodDays: 2.5, morale: 14, body: 6, grantTrailName: 'Trash Panda' },
+        riskChance: 0.2,
+        riskText: 'One cream-filled pastry had been sitting in the afternoon sun too long. Rough midnight stomach cramps.',
+        riskDelta: { foodDays: 1.5, body: -10, morale: -4, grantTrailName: 'Bear Claw' },
+      },
+      {
+        id: 'ask-counter',
+        label: 'Walk inside smelling like wet pine and politely ask for day-old scraps',
+        sublabel: 'Zero risk · wholesome local goodwill',
+        outcomeText: 'The baker takes one look at your sunburnt nose and hands you a whole bag of bagels on the house.',
+        delta: { foodDays: 1.5, morale: 16, specialGauge: 6 },
+      },
+      {
+        id: 'buy-diner',
+        label: 'Keep your dignity—pay for a real hot skillet dinner inside',
+        sublabel: 'Costs cash · big Body & Morale recovery',
+        requireCash: 32,
+        outcomeText: 'Real eggs, real hashbrowns, bottomless coffee, and nobody glances twice at your duct-taped shorts.',
+        delta: { cash: -32, body: 14, morale: 14 },
+      },
+    ],
+  },
+  {
+    id: 'shared-yogi-picnic',
+    title: 'Art of the "Yogi" at a Scenic Overlook',
+    category: 'culture',
+    body: 'A packed trailhead picnic table is overflowing with weekend day-hikers unpacking fresh watermelon, cold sparkling water, and untouched deli sandwiches. You smell like a wet badger and look like you survived a shipwreck.',
+    loreNote:
+      '"Yogi-ing" (named after Yogi Bear) is thru-hiker slang for artfully hovering near tourists and chatting about how far you\'ve walked—without ever directly begging—until they insist on feeding you.',
+    choices: [
+      {
+        id: 'deploy-yogi',
+        label: 'Lean on your poles, mention you\'ve hiked 600 miles, and admire their grapes',
+        sublabel: 'Classic Yogi technique · free real food & cold drinks',
+        outcomeText: 'Within ninety seconds you\'re holding half a turkey sub, two cold root beers, and a bag of cherries.',
+        delta: { foodDays: 1, water: 30, body: 10, morale: 16, grantTrailName: 'Yogi' },
+      },
+      {
+        id: 'swap-trail-stories',
+        label: 'Just share honest trail tips & answer their questions about thru-hiking',
+        sublabel: 'Good trail ambassador · +Morale · +Trail Karma',
+        outcomeText: 'They\'re fascinated by your topo map and press a crisp bag of homemade trail mix into your pack anyway.',
+        delta: { foodDays: 0.5, morale: 12, specialGauge: 10 },
+      },
+    ],
+  },
+  {
+    id: 'shared-gas-station-resupply',
+    title: 'Gas Station Resupply Purgatory',
+    category: 'town',
+    body: 'The tiny crossroads general store closed permanently last autumn. Your only resupply for the next 75 miles is a flickering highway gas station stocking Honey Buns, beef jerky sticks, dusty Pringles, and mystery hot-roller taquitos.',
+    loreNote:
+      'Every long-distance hiker eventually endures the "Gas Station Resupply": assembling 12,000 calories exclusively from Snickers, Honey Buns, Combos, and corn nuts.',
+    choices: [
+      {
+        id: 'honey-bun-haul',
+        label: 'Buy 8 Honey Buns, 4 Snickers, jerky & two Pringles tubes',
+        sublabel: 'Costs cash · +3d Food · pure sugar chaos',
+        requireCash: 38,
+        outcomeText: 'Zero vegetables, 9,000% daily sodium, and somehow your pack smells faintly like nacho cheese.',
+        delta: { cash: -38, foodDays: 3, morale: 6, body: -3, grantTrailName: 'Honey Bun' },
+      },
+      {
+        id: 'roller-taquitos',
+        label: 'Eat four spinning roller-grill taquitos right now & ration what you have',
+        sublabel: 'Cheap · risky mystery meat',
+        requireCash: 12,
+        outcomeText: 'Blistering hot, questionably crunchy, and your iron stomach somehow converts them straight into uphill watts.',
+        delta: { cash: -12, body: 6, morale: 8 },
+        riskChance: 0.35,
+        riskText: 'Those taquitos had been spinning since Tuesday. You regret everything three miles up the climb.',
+        riskDelta: { cash: -12, body: -14, morale: -10 },
+      },
+    ],
+  },
+  {
     id: 'shared-hiker-box',
     title: 'Hostel Hiker Box Roulette',
     category: 'town',
@@ -166,9 +285,9 @@ export const SHARED_EVENTS: TrailEvent[] = [
   },
   {
     id: 'shared-trail-magic',
-    title: 'Unexpected Trail Magic',
+    title: 'Unexpected Tailgate Trail Magic',
     category: 'culture',
-    body: 'At a dusty gravel forest road crossing, a retired thru-hiker from the Class of \'04 has popped the tailgate of a beat-up Subaru. A Coleman stove is sizzling pancakes, and a cooler is packed with cold ginger ale and real oranges.',
+    body: 'At a dusty gravel forest road crossing, a retired thru-hiker from the Class of \'04 has popped the tailgate of a beat-up Subaru. A Coleman stove is sizzling pancakes, and a cooler is packed with cold ginger ale, cold beer, and real oranges.',
     loreNote:
       'Trail Magic—unsolicited generosity from former hikers and locals—frequently saves hikes on the exact day someone was ready to quit.',
     choices: [

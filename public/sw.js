@@ -1,4 +1,4 @@
-const CACHE_NAME = 'zero-day-v1';
+const CACHE_NAME = 'zero-day-v2';
 
 const CORE_ASSETS = [
   './',

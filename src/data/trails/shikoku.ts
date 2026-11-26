@@ -345,7 +345,7 @@ export const SHIKOKU_TRAIL: TrailConfig = {
           sublabel: 'Costs ¥1,800 · restores Water, Food & Body',
           requireCash: 1800,
           outcomeText: 'Tuna-mayo rice balls and cold electrolytes feel like magic medicine.',
-          delta: { cash: -1800, foodDays: 1.5, water: 40, body: 8, morale: 10 },
+          delta: { cash: -1800, foodDays: 1.5, water: 40, body: 8, morale: 10, grantTrailName: 'Onigiri' },
         },
         {
           id: 'minshuku-inn',
@@ -354,6 +354,33 @@ export const SHIKOKU_TRAIL: TrailConfig = {
           requireCash: 8500,
           outcomeText: 'Tatami mats, fresh yukata, hot bath, and a six-course local dinner. You sleep ten hours.',
           delta: { cash: -8500, days: 1, body: 24, morale: 22, clearCondition: 'Exhausted' },
+        },
+      ],
+    },
+    {
+      id: 'sh-vending-oasis',
+      title: 'Glowing Mountain-Pass Vending Machine at Dusk',
+      category: 'culture',
+      biome: 'shikoku-temple',
+      body: 'Cold cedar mist rolls across a desolate forest switchback miles from any village. Suddenly, glowing like a shrine in the fog beside a bus stop, stands a lone vending machine dispensing piping-hot canned corn potage soup and Boss Rainbow coffee for ¥140.',
+      loreNote:
+        'Japan\'s rural vending machines (jidōhanbaiki) keep walking pilgrims alive on Shikoku—dispensing steaming red-button cans in winter and ice-cold blue-button sports drinks in summer.',
+      choices: [
+        {
+          id: 'hot-corn-soup',
+          label: 'Buy two steaming cans of corn soup & warm your freezing hands',
+          sublabel: 'Costs ¥300 · instant comfort · +Morale & Water',
+          requireCash: 300,
+          outcomeText: 'You cradle the hot aluminum cans against your cheeks and watch mist drift over the valley. Civilization is a miracle.',
+          delta: { cash: -300, water: 25, body: 8, morale: 16, grantTrailName: 'Corn Potage' },
+        },
+        {
+          id: 'onsen-scrub-ritual',
+          label: 'Push 2 km down to the village sentō—scrub spotless BEFORE soaking',
+          sublabel: 'Costs ¥900 · authentic onsen etiquette · big recovery',
+          requireCash: 900,
+          outcomeText: 'Perched on a tiny plastic stool, you scrub off three days of mountain grit before sinking neck-deep into scalding cedar mineral water.',
+          delta: { cash: -900, body: 18, morale: 20, specialGauge: 3, clearCondition: 'Blisters' },
         },
       ],
     },
