@@ -55,11 +55,41 @@ export const GHT_TRAIL: TrailConfig = {
       biome: 'himalaya',
       tag: 'Km 0 · Pangpema · 5,143 m',
       fieldNote:
-        'Eastern start of Nepal\'s GHT High Route beneath the 8,586m north face of Kanchenjunga. Prayer flags snap in thin glacial wind before the trail drops down to the Sherpa village of Ghunsa.',
+        'Eastern start of Nepal\'s GHT High Route beneath the 8,586m north face of Kanchenjunga.',
+    },
+    {
+      id: 'ght-ghunsa',
+      name: 'Ghunsa → Nango La Pass',
+      region: 'Taplejung',
+      distance: 68,
+      elevationFt: 15660,
+      lat: 27.661,
+      lon: 87.937,
+      kind: 'pass',
+      biome: 'himalaya',
+      tag: 'Km 68 · Sherpa Village · 4,776 m Pass',
+      isResupply: true,
+      fieldNote:
+        'Wooden Sherpa houses, mani walls, and the first big western climb over rocky Nango La toward Olangchung Gola.',
+    },
+    {
+      id: 'ght-olangchung',
+      name: 'Olangchung Gola → Lumbha Sambha',
+      region: 'Far East Nepal',
+      distance: 132,
+      elevationFt: 16925,
+      lat: 27.716,
+      lon: 87.648,
+      kind: 'pass',
+      biome: 'himalaya',
+      tag: 'Km 132 · Remote Tibetan Village · 5,159 m',
+      special: 'high-pass',
+      fieldNote:
+        'Ancient border trading village leading over remote, rarely visited Lumbha Sambha pass into the Makalu region.',
     },
     {
       id: 'ght-makalu',
-      name: 'Makalu Base Camp & Nango La',
+      name: 'Makalu Base Camp',
       region: 'Sankhuwasabha',
       distance: 185,
       elevationFt: 15978,
@@ -67,10 +97,10 @@ export const GHT_TRAIL: TrailConfig = {
       lon: 87.0947,
       kind: 'pass',
       biome: 'himalaya',
-      tag: 'Km 185 · 4,870 m · Expedition Prep',
+      tag: 'Km 185 · 4,870 m · Glacier Staging Camp',
       special: 'high-pass',
       fieldNote:
-        'One of the wildest valleys in Nepal. Here trekkers stage ropes, crampons, and local mountain guides for the notorious triad of 6,000m glacier passes linking Makalu into the Everest Khumbu.',
+        'Stage ropes, crampons, and mountain guides beneath the towering black pyramid of 8,485m Makalu.',
     },
     {
       id: 'ght-sherpani',
@@ -85,11 +115,26 @@ export const GHT_TRAIL: TrailConfig = {
       tag: 'Km 230 · GHT High Point · 6,180 m · Glaciated',
       special: 'high-pass',
       fieldNote:
-        'The roof of the Great Himalaya Trail—two consecutive technical snow-and-ice passes over 6,100 meters. Fixed ropes, crampons, and airtight acclimatization are non-negotiable.',
+        'The roof of the Great Himalaya Trail—two consecutive technical snow-and-ice passes over 6,100 meters.',
+    },
+    {
+      id: 'ght-amphu',
+      name: 'Amphu Labtsa → Chhukung',
+      region: 'Khumbu (Everest)',
+      distance: 278,
+      elevationFt: 19176,
+      lat: 27.882,
+      lon: 86.895,
+      kind: 'pass',
+      biome: 'himalaya',
+      tag: 'Km 278 · 5,845 m Ice Wall · Enter Khumbu',
+      special: 'high-pass',
+      fieldNote:
+        'Rappel down icy Amphu Labtsa straight beneath Lhotse and Island Peak into the Khumbu teahouse valleys.',
     },
     {
       id: 'ght-namche',
-      name: 'Khumbu · Namche Bazaar',
+      name: 'Namche Bazaar',
       region: 'Solukhumbu (Everest)',
       distance: 330,
       elevationFt: 11286,
@@ -100,7 +145,7 @@ export const GHT_TRAIL: TrailConfig = {
       tag: 'Km 330 · 3,440 m · Sherpa Capital · Bakeries',
       isResupply: true,
       fieldNote:
-        'Amphitheater trading town carved into a steep mountainside. After weeks of glacial bivouacs, hot yak-dung stoves, German bakeries, and Wi-Fi feel like stepping onto a spaceship.',
+        'Amphitheater trading hub with hot showers, yak-dung stoves, and fresh apple pie after weeks on glaciers.',
     },
     {
       id: 'ght-tashilapcha',
@@ -115,7 +160,22 @@ export const GHT_TRAIL: TrailConfig = {
       tag: 'Km 405 · 5,760 m · Icefall Traverse',
       special: 'high-pass',
       fieldNote:
-        'A dramatic glacial pass crossing out of the Everest region into secluded Rolwaling Valley—guarded by crevasses, falling rock, and Tsho Rolpa glacial lake.',
+        'Dramatic glaciated pass crossing out of Everest country into secluded Rolwaling Valley past Tsho Rolpa glacial lake.',
+    },
+    {
+      id: 'ght-bedding',
+      name: 'Bedding → Tilman Pass',
+      region: 'Rolwaling → Langtang',
+      distance: 525,
+      elevationFt: 17454,
+      lat: 28.145,
+      lon: 85.79,
+      kind: 'pass',
+      biome: 'himalaya',
+      tag: 'Km 525 · 5,320 m · Wild Alpine Traverse',
+      isResupply: true,
+      fieldNote:
+        'Steep technical moraine route named for legendary Himalayan explorer Bill Tilman.',
     },
     {
       id: 'ght-langtang',
@@ -127,14 +187,29 @@ export const GHT_TRAIL: TrailConfig = {
       lon: 85.5669,
       kind: 'town',
       biome: 'himalaya',
-      tag: 'Km 620 · 3,870 m · Yak Cheese Factory',
+      tag: 'Km 620 · 3,870 m · Yak Cheese Dairy',
       isResupply: true,
       fieldNote:
-        'Rebuilt with fierce resilience by the Tamang community after the 2015 earthquake. Famous for its high-altitude Swiss-founded yak cheese dairy and warm teahouse kitchens.',
+        'Rebuilt by the resilient Tamang community—famed for its high-altitude Swiss-founded yak cheese dairy.',
+    },
+    {
+      id: 'ght-ganesh',
+      name: 'Ganesh Himal → Jagat',
+      region: 'Dhading / Gorkha',
+      distance: 720,
+      elevationFt: 4590,
+      lat: 28.366,
+      lon: 84.894,
+      kind: 'town',
+      biome: 'green-tunnel',
+      tag: 'Km 720 · Terraced Valleys · Suspension Bridges',
+      isResupply: true,
+      fieldNote:
+        'Drop briefly into warm bamboo gorges and terraced millet villages before climbing back into Manaslu.',
     },
     {
       id: 'ght-larkyala',
-      name: 'Manaslu · Larkya La Pass',
+      name: 'Manaslu · Samagaon → Larkya La',
       region: 'Gorkha / Manang',
       distance: 810,
       elevationFt: 16752,
@@ -145,7 +220,22 @@ export const GHT_TRAIL: TrailConfig = {
       tag: 'Km 810 · 5,106 m · Restricted Permit',
       special: 'high-pass',
       fieldNote:
-        'Long glacial moraine ascent beneath towering Himlung and Cheo Himal. Hikers start at 4 AM with thermoses of ginger-lemon tea to beat midday valley winds.',
+        '4 AM headlamp climb over glacial moraine beneath 8,163m Manaslu with thermoses of ginger-lemon tea.',
+    },
+    {
+      id: 'ght-manang',
+      name: 'Manang Valley (Acclimatization Hub)',
+      region: 'Annapurna',
+      distance: 890,
+      elevationFt: 11545,
+      lat: 28.6667,
+      lon: 84.0222,
+      kind: 'town',
+      biome: 'himalaya',
+      tag: 'Km 890 · 3,519 m · HRA Altitude Clinic',
+      isResupply: true,
+      fieldNote:
+        'Classic Annapurna acclimatization village with daily altitude-sickness lectures by Himalayan Rescue Association doctors.',
     },
     {
       id: 'ght-thorongla',
@@ -157,11 +247,10 @@ export const GHT_TRAIL: TrailConfig = {
       lon: 83.9378,
       kind: 'pass',
       biome: 'himalaya',
-      tag: 'Km 940 · 5,416 m · Classic Teahouse Pass',
-      isResupply: true,
+      tag: 'Km 940 · 5,416 m · Sacred Muktinath Descent',
       special: 'high-pass',
       fieldNote:
-        'One of the highest non-technical trekking passes in the world, dropping 1,600 vertical meters straight down to the sacred pilgrimage temple of Muktinath and Mustang\'s rain-shadow canyons.',
+        'Crest 5,416m prayer-flag pass and plunge 1,600 vertical meters down to the sacred pilgrimage temple of Muktinath.',
     },
     {
       id: 'ght-jomsom',
@@ -176,7 +265,22 @@ export const GHT_TRAIL: TrailConfig = {
       tag: 'Km 1,005 · 2,723 m · Apple Pie · Midday Gales',
       isResupply: true,
       fieldNote:
-        'Squeezed between 8,000m giants Dhaulagiri and Annapurna, the Kali Gandaki is one of Earth\'s deepest gorges. Fierce katabatic winds roar up-valley like a jet engine every day at 11 AM.',
+        'Squeezed between Dhaulagiri and Annapurna—fierce winds roar up-valley like a jet engine every morning at 11 AM.',
+    },
+    {
+      id: 'ght-dhorpatan',
+      name: 'Dhaulagiri Foothills → Dunai (Dolpo Gate)',
+      region: 'Dolpa',
+      distance: 1155,
+      elevationFt: 7020,
+      lat: 28.953,
+      lon: 82.898,
+      kind: 'town',
+      biome: 'himalaya',
+      tag: 'Km 1,155 · Permit Checkpost · Enter Dolpo',
+      isResupply: true,
+      fieldNote:
+        'Last market town before entering remote Dolpo—check permits, resupply tsampa, and climb into Tibetan borderlands.',
     },
     {
       id: 'ght-dolpo',
@@ -191,7 +295,7 @@ export const GHT_TRAIL: TrailConfig = {
       tag: 'Km 1,265 · 3,611 m · Ancient Bon-Po Villages',
       special: 'remote-dolpo',
       fieldNote:
-        'Turquoise alpine lake ringed by vertical cliffs and centuries-old Tibetan-culture villages where yak salt-trading caravans still cross 5,000m passes—immortalized in Peter Matthiessen\'s "The Snow Leopard."',
+        'Turquoise lake ringed by vertical cliffs and ancient yak salt-trading villages from "The Snow Leopard."',
     },
     {
       id: 'ght-rara',
@@ -206,7 +310,7 @@ export const GHT_TRAIL: TrailConfig = {
       tag: 'Km 1,475 · 2,990 m · Nepal\'s Largest Lake',
       isResupply: true,
       fieldNote:
-        'A startling shift from stark Tibetan plateau into fragrant pine and juniper forests surrounding crystal-blue Rara Lake—rarely visited by outsiders.',
+        'Fragrant pine and juniper forests surrounding crystal-blue Rara Lake in Nepal\'s rarely visited Far West.',
     },
     {
       id: 'ght-simikot',
@@ -221,7 +325,7 @@ export const GHT_TRAIL: TrailConfig = {
       tag: 'Km 1,605 · 2,910 m · Mountain Airstrip',
       isResupply: true,
       fieldNote:
-        'Remote mountain town perched above the Karnali River, serving as the final resupply hub before the ancient trade footpath north to the Tibetan border.',
+        'Final mountain resupply hub perched above the Karnali River before the ancient trade path to Tibet.',
     },
     {
       id: 'ght-hilsa',
@@ -235,7 +339,7 @@ export const GHT_TRAIL: TrailConfig = {
       biome: 'himalaya',
       tag: 'Km 1,700 · Western Terminus · 3,640 m',
       fieldNote:
-        'Across the suspension bridge over the Karnali lies the Tibetan plateau and the pilgrimage road to Mount Kailash. Reaching Hilsa completes one of the hardest foot traverses on the planet.',
+        'Suspension bridge on the Tibetan border—completing one of the hardest foot traverses on planet Earth.',
     },
   ],
   events: [

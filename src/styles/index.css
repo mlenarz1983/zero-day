@@ -1032,6 +1032,325 @@ button {
   resize: vertical;
 }
 
+/* ---------- Spartan Active Hike Layout & 15s Travel Animation ---------- */
+
+.spartan-wrap {
+  width: 100%;
+  max-width: 780px;
+  margin: 0 auto;
+  padding: 0.75rem 0.9rem 2.5rem;
+}
+
+.spartan-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.55rem 0.85rem;
+  background: var(--ink);
+  color: var(--paper);
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+}
+
+.spartan-topbar-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.spartan-dot {
+  opacity: 0.55;
+}
+
+.spartan-topbar-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.spartan-progress-strip {
+  width: 100%;
+  text-align: left;
+  padding: 0.55rem 0.85rem 0.65rem;
+  background: var(--paper-dark);
+  border: 2px solid var(--ink);
+  border-top: none;
+  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+  margin-bottom: 0.7rem;
+  display: block;
+}
+
+.spartan-progress-strip:hover {
+  background: var(--accent-soft);
+}
+
+.spartan-progress-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.35rem;
+  font-family: var(--font-mono);
+  font-size: 0.73rem;
+  margin-bottom: 0.38rem;
+}
+
+.spartan-progress-track {
+  height: 7px;
+  background: rgba(30, 39, 31, 0.16);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.spartan-progress-fill {
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.25s ease;
+}
+
+.spartan-ledger {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 0.35rem;
+  margin-bottom: 0.75rem;
+}
+
+.ledger-cell {
+  background: var(--paper-card);
+  border: 1.5px solid var(--ink);
+  border-radius: 3px;
+  padding: 0.38rem 0.35rem;
+  text-align: center;
+}
+
+.ledger-cell.danger {
+  border-color: var(--warn);
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.ledger-cell span {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--ink-muted);
+}
+
+.ledger-cell.danger span {
+  color: var(--warn);
+}
+
+.ledger-cell strong {
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.spartan-alert {
+  padding: 0.55rem 0.8rem;
+  margin-bottom: 0.75rem;
+  background: var(--warn-soft);
+  border: 2px solid var(--warn);
+  border-radius: 3px;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--warn);
+}
+
+.spartan-card {
+  background: var(--paper-card);
+  border: 2.5px solid var(--ink);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-paper);
+  padding: 1rem 1.1rem 1.15rem;
+}
+
+.spartan-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin-bottom: 0.7rem;
+}
+
+.spartan-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.25rem, 3.2vw, 1.65rem);
+  line-height: 1.15;
+}
+
+.choice-prompt-bar {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink);
+  padding: 0.42rem 0.65rem;
+  margin: 0.75rem 0 0.55rem;
+  background: var(--paper-dark);
+  border-left: 5px solid var(--stamp);
+}
+
+.spartan-choice-btn {
+  width: 100%;
+  text-align: left;
+  padding: 0.7rem 0.85rem;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 2px 0 var(--ink);
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  transition: transform 0.08s ease, background-color 0.1s ease;
+  min-height: 54px;
+}
+
+.spartan-choice-btn:hover:not(:disabled) {
+  background: var(--accent-soft);
+  transform: translateY(-1px);
+}
+
+.spartan-choice-btn.primary {
+  background: var(--accent);
+  color: #faf6ed;
+}
+
+.spartan-choice-btn.primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 88%, black);
+}
+
+.spartan-choice-btn.primary .choice-sub {
+  color: rgba(250, 246, 237, 0.85);
+}
+
+.spartan-choice-btn.primary .choice-num {
+  background: #faf6ed;
+  color: var(--ink);
+}
+
+.spartan-choice-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.choice-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: 3px;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 0.85rem;
+  margin-top: 0.08rem;
+}
+
+.choice-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.14rem;
+}
+
+/* 15-Second Travel Animation Styles */
+.travel-progress-bar {
+  height: 10px;
+  background: var(--paper-dark);
+  border: 2px solid var(--ink);
+  border-radius: 3px;
+  overflow: hidden;
+  margin-bottom: 0.75rem;
+}
+
+.travel-progress-fill {
+  height: 100%;
+  background: var(--stamp);
+}
+
+.travel-live-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 0.4rem;
+  margin-bottom: 0.75rem;
+}
+
+.travel-cell {
+  background: var(--paper);
+  border: 1.5px solid var(--ink);
+  border-radius: 3px;
+  padding: 0.4rem 0.3rem;
+  text-align: center;
+  font-family: var(--font-mono);
+}
+
+.travel-cell span {
+  display: block;
+  font-size: 0.62rem;
+  color: var(--ink-muted);
+  font-weight: 700;
+}
+
+.travel-cell strong {
+  display: block;
+  font-size: 0.92rem;
+}
+
+.travel-cell small {
+  display: block;
+  font-size: 0.68rem;
+  color: var(--ink-muted);
+}
+
+.travel-cell small.delta-neg {
+  color: var(--warn);
+  font-weight: 700;
+}
+
+.travel-cell small.delta-pos {
+  color: var(--ok);
+  font-weight: 700;
+}
+
+.travel-feed {
+  min-height: 92px;
+  padding: 0.65rem 0.8rem;
+  margin-bottom: 0.8rem;
+  background: var(--paper);
+  border: 1.5px dashed rgba(30, 39, 31, 0.35);
+  border-radius: 3px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.travel-feed-line {
+  font-size: 0.9rem;
+  animation: stampIn 0.2s ease-out;
+}
+
+.travel-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-top: 0.6rem;
+  border-top: 1.5px solid rgba(30, 39, 31, 0.18);
+}
+
 /* ---------- Animations ---------- */
 
 @keyframes stampIn {
@@ -1069,17 +1388,27 @@ button {
     flex: 1;
     text-align: center;
   }
+  .spartan-ledger {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .travel-live-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
 }
 
 @media (max-width: 520px) {
-  .page-wrap {
-    padding: 0.75rem 0.65rem 2.5rem;
+  .page-wrap,
+  .spartan-wrap {
+    padding: 0.65rem 0.6rem 2.2rem;
   }
   .town-actions {
     grid-template-columns: 1fr;
   }
   .stat-strip {
     grid-template-columns: repeat(2, 1fr);
+  }
+  .spartan-ledger {
+    grid-template-columns: repeat(3, 1fr);
   }
 }
 
@@ -1090,5 +1419,8 @@ button {
   }
   :root {
     --max-width: 1280px;
+  }
+  .spartan-wrap {
+    max-width: 900px;
   }
 }

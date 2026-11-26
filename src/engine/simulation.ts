@@ -335,9 +335,9 @@ function selectEventForWaypoint(
     }
   }
 
-  // Trigger an event on ~82% of legs so every run hits rich decisions in ~15-20 mins
+  // Trigger an event on ~52% of granular legs so 20-27 stops stays snappy (~15-20 mins)
   const [roll, s1] = nextRandom(rngState);
-  if (roll > 0.85 && run.waypointIndex < trail.waypoints.length - 1) {
+  if (roll > 0.56 && run.waypointIndex < trail.waypoints.length - 1) {
     return [null, s1];
   }
 
@@ -371,7 +371,7 @@ function selectEventForWaypoint(
     };
   };
 
-  if (unseenTrail.length > 0 && roll < 0.52) {
+  if (unseenTrail.length > 0 && roll < 0.34) {
     const [picked, s2] = pickFrom(unseenTrail, s1);
     return [picked, s2];
   }
@@ -452,10 +452,10 @@ export function advanceLeg(run: RunState): RunState {
 
   const legDist = Math.max(1, nextWp.distance - prevWp.distance);
   const elevDiff = nextWp.elevationFt - prevWp.elevationFt;
-  const climbFactor = Math.max(0, elevDiff) / 3500;
+  const climbFactor = Math.max(0, elevDiff) / 3800;
   const progressRatio = nextIndex / (trail.waypoints.length - 1);
 
-  // Typical daily pace in the trail's unit (scaled so total days match real thru-hikes!)
+  // Typical daily pace in the trail's unit (calibrated for granular 20-27 stop runs)
   const baseDailyDist =
     trail.id === 'kungsleden'
       ? 19
@@ -465,9 +465,9 @@ export function advanceLeg(run: RunState): RunState {
           ? 27
           : trail.id === 'te-araroa'
             ? 24
-            : 17.5;
+            : 18.5;
 
-  const paceMult = run.pace === 'cruising' ? 0.82 : run.pace === 'crushing' ? 1.24 : 1.0;
+  const paceMult = run.pace === 'cruising' ? 0.84 : run.pace === 'crushing' ? 1.24 : 1.0;
   const trailLegsBonus =
     run.archetypeId === 'office-escapee' && progressRatio > 0.2 ? 1.12 : 1.0;
   const shoeSpeedBonus = hasGearTag(run, 'fast-shoes') ? 1.06 : 1.0;
@@ -481,77 +481,74 @@ export function advanceLeg(run: RunState): RunState {
     shoeSpeedBonus *
     conditionSlowdown;
 
-  const legDays = Math.max(2, Math.round(legDist / effectiveDaily + climbFactor * 0.7));
+  const legDays = Math.max(1, Math.round(legDist / effectiveDaily + climbFactor * 0.55));
 
   let rng = run.rngState;
   const [weather, rng1] = rollWeather(nextWp, rng);
   rng = rng1;
 
-  // Calculate core leg consumption & wear
-  const foodRate = run.rations === 'lean' ? 0.35 : run.rations === 'feast' ? 0.65 : 0.48;
-  // Normalize food consumption per leg so resupplying every 2-3 towns feels tense & realistic
-  const foodUsed = Math.round(Math.min(3.5, Math.max(1.0, legDays * foodRate * 0.32)) * 10) / 10;
+  // Scaled for granular legs so resupplies feel right every 2-4 stops
+  const foodRate = run.rations === 'lean' ? 0.28 : run.rations === 'feast' ? 0.52 : 0.38;
+  const foodUsed = Math.round(Math.min(2.8, Math.max(0.5, legDays * foodRate * 0.35)) * 10) / 10;
 
   let bodyDelta =
-    run.pace === 'crushing' ? -9 : run.pace === 'cruising' ? 3 : -3;
-  bodyDelta -= Math.round(climbFactor * 4);
-  if (run.rations === 'lean') bodyDelta -= 5;
-  if (run.rations === 'feast') bodyDelta += 4;
-  if (run.foodDays - foodUsed <= 0.2) bodyDelta -= 14;
-  if (run.conditions.includes('Giardia') || run.conditions.includes('Norovirus')) bodyDelta -= 8;
-  if (run.conditions.includes('Blisters') && !hasGearTag(run, 'medkit')) bodyDelta -= 4;
+    run.pace === 'crushing' ? -6 : run.pace === 'cruising' ? 2 : -2;
+  bodyDelta -= Math.round(climbFactor * 3);
+  if (run.rations === 'lean') bodyDelta -= 4;
+  if (run.rations === 'feast') bodyDelta += 3;
+  if (run.foodDays - foodUsed <= 0.15) bodyDelta -= 11;
+  if (run.conditions.includes('Giardia') || run.conditions.includes('Norovirus')) bodyDelta -= 6;
+  if (run.conditions.includes('Blisters') && !hasGearTag(run, 'medkit')) bodyDelta -= 3;
 
   // Cold / storm protection
   const isHarshWeather = weather === 'Rain' || weather === 'Snow Squall' || weather === 'High Wind';
   if (isHarshWeather) {
-    let stormHit = 5 + archetype.modifiers.coldPenalty;
-    if (hasGearTag(run, 'storm-shelter')) stormHit -= 4;
-    if (hasGearTag(run, 'traction') && weather === 'Snow Squall') stormHit -= 3;
+    let stormHit = 4 + Math.round(archetype.modifiers.coldPenalty * 0.7);
+    if (hasGearTag(run, 'storm-shelter')) stormHit -= 3;
+    if (hasGearTag(run, 'traction') && weather === 'Snow Squall') stormHit -= 2;
     bodyDelta -= Math.max(1, stormHit);
   }
 
-  let moraleDelta = isHarshWeather ? -5 : 4;
-  if (hasGearTag(run, 'stove') && isHarshWeather) moraleDelta += 4;
-  if (run.camp === 'town' && nextWp.isResupply) moraleDelta += 5;
-  if (run.pace === 'crushing') moraleDelta -= 4;
-  if (run.rations === 'feast') moraleDelta += 4;
-  if (run.foodDays - foodUsed <= 0.2) moraleDelta -= 12;
+  let moraleDelta = isHarshWeather ? -4 : 3;
+  if (hasGearTag(run, 'stove') && isHarshWeather) moraleDelta += 3;
+  if (run.camp === 'town' && nextWp.isResupply) moraleDelta += 4;
+  if (run.pace === 'crushing') moraleDelta -= 3;
+  if (run.rations === 'feast') moraleDelta += 3;
+  if (run.foodDays - foodUsed <= 0.15) moraleDelta -= 10;
 
   let waterDelta =
-    nextWp.biome === 'desert' || weather === 'Heatwave' ? -28 : -8;
+    nextWp.biome === 'desert' || weather === 'Heatwave' ? -22 : -6;
   if (nextWp.isResupply || nextWp.kind === 'water' || nextWp.biome === 'nz-river' || nextWp.biome === 'arctic-tundra') {
-    waterDelta = Math.max(waterDelta, 25);
+    waterDelta = Math.max(waterDelta, 24);
   }
 
-  let gearDelta = -Math.max(3, Math.round(legDays * 0.55 + climbFactor * 3));
-  if (hasGearTag(run, 'fast-shoes') && nextWp.special === 'rocksylvania') gearDelta -= 5;
+  let gearDelta = -Math.max(2, Math.round(legDays * 0.4 + climbFactor * 2));
+  if (hasGearTag(run, 'fast-shoes') && nextWp.special === 'rocksylvania') gearDelta -= 4;
   if (run.archetypeId === 'heavy-hauler') gearDelta = Math.round(gearDelta * 0.65);
 
   let specialDelta = 0;
   if (trail.id === 'shikoku') {
-    // Progress through the 88 temples roughly proportional to legs
     const targetStamps = Math.round(((nextIndex + 1) / trail.waypoints.length) * 86);
-    specialDelta = Math.max(3, targetStamps - run.specialGauge);
+    specialDelta = Math.max(2, targetStamps - run.specialGauge);
   } else if (trail.id === 'ght' && nextWp.elevationFt > 15500) {
-    // High Himalayan pass acclimatization check
     if (run.specialGauge < 45) {
-      bodyDelta -= 10;
-      moraleDelta -= 6;
+      bodyDelta -= 8;
+      moraleDelta -= 5;
     } else {
-      specialDelta = 6;
+      specialDelta = 5;
     }
   } else {
-    specialDelta = run.pace === 'cruising' ? 3 : 1;
+    specialDelta = run.pace === 'cruising' ? 2 : 1;
   }
 
   // Camp lodging expense if choosing sheltered town/inn lodging
   let campCost = 0;
   if (run.camp === 'town' && nextWp.isResupply) {
-    const cost = scaleCurrency(40, trail);
+    const cost = scaleCurrency(35, trail);
     if (run.cash >= cost) {
       campCost = -cost;
-      bodyDelta += 7;
-      moraleDelta += 6;
+      bodyDelta += 6;
+      moraleDelta += 5;
     }
   }
 
@@ -581,9 +578,9 @@ export function advanceLeg(run: RunState): RunState {
     trail
   );
 
-  // Offer an organic Trail Name around leg 2 or 3 if hiker doesn't have one yet
+  // Offer an organic Trail Name around leg 3 or 4 if hiker doesn't have one yet
   let trailNameCandidate = applied.trailNameCandidate;
-  if (!applied.trailName && !trailNameCandidate && nextIndex >= 2) {
+  if (!applied.trailName && !trailNameCandidate && nextIndex >= 3) {
     const [pickedName, rng2] = pickFrom(ORGANIC_TRAIL_NAMES, applied.rngState);
     trailNameCandidate = pickedName;
     applied.rngState = rng2;
@@ -916,4 +913,38 @@ export function vetoTrailName(run: RunState): RunState {
     ...run,
     trailNameCandidate: null,
   };
+}
+
+export function restAtCamp(run: RunState): RunState {
+  if (run.status !== 'active' || run.activeEvent || run.pendingMicroGame) return run;
+  const trail = getTrail(run.trailId);
+  const wp = trail.waypoints[run.waypointIndex];
+  const { next, labels } = applyDelta(
+    run,
+    {
+      days: 1,
+      foodDays: -0.7,
+      body: 14,
+      morale: 10,
+      water: 35,
+      clearCondition: run.conditions.includes('Exhausted') ? 'Exhausted' : undefined,
+    },
+    trail
+  );
+  const text = `Pitched early at ${wp.name}, taped your heels, dried your socks, and slept ten hours.`;
+  const withLog: RunState = {
+    ...next,
+    lastOutcome: { title: `Camp Rest — ${wp.name}`, text, deltas: labels },
+    log: [
+      {
+        day: next.day,
+        waypointName: wp.name,
+        distance: wp.distance,
+        text,
+        kind: 'town' as const,
+      },
+      ...next.log,
+    ].slice(0, 60),
+  };
+  return checkRunEnd(withLog, trail);
 }
