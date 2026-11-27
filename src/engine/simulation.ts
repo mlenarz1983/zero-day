@@ -1,4 +1,10 @@
 import { ARCHETYPES, GEAR_ITEMS, ORGANIC_TRAIL_NAMES } from '../data/archetypes';
+import {
+  evaluateFoodCombo,
+  getFoodStaples,
+  MAX_FOOD_DAYS,
+  type FoodItemId,
+} from '../data/food';
 import { SHARED_EVENTS } from '../data/sharedEvents';
 import { getTrail } from '../data/trails';
 import { hashSeedToInt, nextRandom, normalizeSeed, pickFrom } from './rng';
@@ -90,7 +96,8 @@ export function createNewRun(
     weather: 'Clear',
     body: archetype.modifiers.bodyMax,
     morale: archetype.modifiers.moraleStart,
-    foodDays: 5,
+    foodDays: 3.5,
+    pantry: ['ramen', 'peanut-butter', 'crackers', 'regional'],
     water: 100,
     cash: Math.max(scaleCurrency(180, trail), trail.startingCash + cashBonusScaled),
     gear: archetype.modifiers.gearStart,
@@ -107,7 +114,7 @@ export function createNewRun(
     lastOutcome: {
       title: `Mile 0 — ${startWp.name}`,
       text: startWp.fieldNote,
-      deltas: [`Seed ${seed}`, `${trail.startDateLabel} Start`],
+      deltas: [`Seed ${seed}`, `${trail.startDateLabel} Start`, '3.5d Food Bag'],
     },
     pendingMicroGame: null,
     status: 'active',
@@ -158,7 +165,7 @@ function applyDelta(
     labels.push(`${delta.morale > 0 ? '+' : ''}${Math.round(delta.morale)} Morale`);
   }
   if (delta.foodDays) {
-    foodDays = clamp(Math.round((foodDays + delta.foodDays) * 10) / 10, 0, 14);
+    foodDays = clamp(Math.round((foodDays + delta.foodDays) * 10) / 10, 0, MAX_FOOD_DAYS);
     labels.push(`${delta.foodDays > 0 ? '+' : ''}${delta.foodDays}d Food`);
   }
   if (delta.water) {
@@ -598,8 +605,38 @@ export function advanceLeg(run: RunState): RunState {
     }
   }
 
-  const [campMenu, rng4] = pickFrom(TRAIL_CAMP_MENUS[trail.id], applied.rngState);
-  applied.rngState = rng4;
+  let nextPantry = [...(applied.pantry ?? [])] as FoodItemId[];
+  let campMenu = '';
+  let comboBodyBonus = 0;
+  let comboMoraleBonus = 0;
+
+  if (nextPantry.length >= 2) {
+    const [a, rng4] = pickFrom(nextPantry, applied.rngState);
+    const remaining = nextPantry.filter((_, idx) => idx !== nextPantry.indexOf(a));
+    const [b, rng5] = pickFrom(remaining, rng4);
+    applied.rngState = rng5;
+    const combo = evaluateFoodCombo(a, b, trail.id);
+    campMenu = `Camp dinner: ${combo.name} — ${combo.description}`;
+    comboBodyBonus = Math.round(combo.bodyDelta * 0.5);
+    comboMoraleBonus = Math.round(combo.moraleDelta * 0.5);
+    // Consume one staple from the dry bag as you hike
+    const removeIdx = nextPantry.indexOf(a);
+    if (removeIdx >= 0) nextPantry.splice(removeIdx, 1);
+    if (!applied.trailName && !trailNameCandidate && combo.grantTrailName && nextIndex >= 2) {
+      trailNameCandidate = {
+        name: combo.grantTrailName,
+        reason: `Christened after cooking "${combo.name}" in camp.`,
+      };
+    }
+  } else {
+    const [fallbackMenu, rng4] = pickFrom(TRAIL_CAMP_MENUS[trail.id], applied.rngState);
+    applied.rngState = rng4;
+    campMenu = fallbackMenu;
+    if (nextPantry.length === 1) nextPantry = [];
+  }
+
+  const finalBody = clamp(applied.body + comboBodyBonus, 0, 100);
+  const finalMorale = clamp(applied.morale + comboMoraleBonus, 0, 100);
 
   const legSummaryText =
     nextIndex === trail.waypoints.length - 1
@@ -608,6 +645,9 @@ export function advanceLeg(run: RunState): RunState {
 
   const updated: RunState = {
     ...applied,
+    body: finalBody,
+    morale: finalMorale,
+    pantry: nextPantry,
     trailNameCandidate,
     activeEvent,
     eventsSeen,
@@ -615,7 +655,7 @@ export function advanceLeg(run: RunState): RunState {
       title: `Arrived: ${nextWp.name}`,
       text: legSummaryText,
       deltas: [`+${legDays}d`, ...labels],
-      isWarning: applied.body < 30 || applied.morale < 30 || applied.foodDays < 1.2,
+      isWarning: finalBody < 30 || finalMorale < 30 || applied.foodDays < 1.2,
     },
     log: [
       {
@@ -840,16 +880,22 @@ export function performTownAction(run: RunState, action: TownActionKind): RunSta
   let title = '';
   let text = '';
 
+  let extraPantry: string[] | null = null;
+  let restedHere = false;
+
   if (action === 'resupply') {
-    const cost = scaleCurrency(55, trail);
-    if (run.cash < cost) return run;
-    delta = { cash: -cost, foodDays: 4, water: 100, morale: 4 };
+    const cost = scaleCurrency(48, trail);
+    if (run.cash < cost || run.foodDays >= MAX_FOOD_DAYS - 0.05) return run;
+    const needed = Math.round((MAX_FOOD_DAYS - run.foodDays) * 10) / 10;
+    delta = { cash: -cost, foodDays: needed, water: 100, morale: 4 };
+    extraPantry = ['ramen', 'potatoes', 'peanut-butter', 'regional'];
     title = `Resupplied in ${wp.name}`;
     text = TRAIL_RESUPPLY_TEXT[trail.id];
   } else if (action === 'zero-day') {
     const cost = scaleCurrency(70, trail);
     if (run.cash < cost) return run;
     delta = { cash: -cost, days: 1, body: 22, morale: 20, water: 100, clearCondition: run.conditions[0] };
+    restedHere = true;
     title = `Zero Day in ${wp.name}`;
     text = 'Hot shower, clean laundry, real bed, and two huge diner meals. Ready to climb again.';
   } else if (action === 'repair-gear') {
@@ -869,6 +915,10 @@ export function performTownAction(run: RunState, action: TownActionKind): RunSta
   const { next, labels } = applyDelta(run, delta, trail);
   const withLog: RunState = {
     ...next,
+    pantry: extraPantry
+      ? [...(next.pantry ?? []), ...extraPantry].slice(-10)
+      : next.pantry ?? [],
+    lastRestedWaypointIndex: restedHere ? run.waypointIndex : next.lastRestedWaypointIndex,
     lastOutcome: { title, text, deltas: labels },
     log: [
       {
@@ -883,6 +933,103 @@ export function performTownAction(run: RunState, action: TownActionKind): RunSta
   };
 
   return checkRunEnd(withLog, trail);
+}
+
+export function buyFoodItem(run: RunState, itemId: FoodItemId): RunState {
+  if (run.status !== 'active' || run.activeEvent || run.pendingMicroGame) return run;
+  const trail = getTrail(run.trailId);
+  const wp = trail.waypoints[run.waypointIndex];
+  if (!wp.isResupply || run.foodDays >= MAX_FOOD_DAYS - 0.05) return run;
+
+  const item = getFoodStaples(trail.id).find((f) => f.id === itemId);
+  if (!item) return run;
+  const cost = scaleCurrency(item.usdCost, trail);
+  if (run.cash < cost) return run;
+
+  const { next, labels } = applyDelta(
+    run,
+    { cash: -cost, foodDays: item.foodDays, water: 100 },
+    trail
+  );
+
+  const text = `Packed ${item.name} into your 5-day dry bag (${next.foodDays.toFixed(1)} / ${MAX_FOOD_DAYS.toFixed(1)}d).`;
+  return {
+    ...next,
+    pantry: [...(next.pantry ?? []), item.id].slice(-10),
+    lastOutcome: {
+      title: `Stocked: ${item.shortName}`,
+      text,
+      deltas: labels,
+    },
+    log: [
+      {
+        day: next.day,
+        waypointName: wp.name,
+        distance: wp.distance,
+        text,
+        kind: 'town' as const,
+      },
+      ...next.log,
+    ].slice(0, 60),
+  };
+}
+
+export function cookCampCombo(run: RunState, a: FoodItemId, b: FoodItemId): RunState {
+  if (run.status !== 'active' || run.activeEvent || run.pendingMicroGame) return run;
+  if (run.foodDays < 0.5) return run;
+  const trail = getTrail(run.trailId);
+  const wp = trail.waypoints[run.waypointIndex];
+  const combo = evaluateFoodCombo(a, b, trail.id);
+
+  // Remove one copy of each used ingredient from pantry
+  const nextPantry = [...(run.pantry ?? [])];
+  const idxA = nextPantry.indexOf(a);
+  if (idxA >= 0) nextPantry.splice(idxA, 1);
+  const idxB = nextPantry.indexOf(b);
+  if (idxB >= 0) nextPantry.splice(idxB, 1);
+
+  const { next, labels } = applyDelta(
+    run,
+    {
+      foodDays: -0.5,
+      body: combo.bodyDelta,
+      morale: combo.moraleDelta,
+    },
+    trail
+  );
+
+  let trailNameCandidate = next.trailNameCandidate;
+  if (!next.trailName && combo.grantTrailName) {
+    trailNameCandidate = {
+      name: combo.grantTrailName,
+      reason: `Earned at ${wp.name} after cooking "${combo.name}".`,
+    };
+  }
+
+  return checkRunEnd(
+    {
+      ...next,
+      pantry: nextPantry,
+      trailNameCandidate,
+      lastOutcome: {
+        title: `Camp Kitchen: ${combo.name}`,
+        text: combo.description,
+        deltas: labels,
+        isWarning: combo.moraleDelta < 0,
+      },
+      log: [
+        {
+          day: next.day,
+          waypointName: wp.name,
+          distance: wp.distance,
+          text: `Cooked ${combo.name}: ${combo.description}`,
+          kind: 'event' as const,
+        },
+        ...next.log,
+      ].slice(0, 60),
+    },
+    trail
+  );
 }
 
 export function acceptTrailName(run: RunState, customName?: string): RunState {
@@ -934,6 +1081,7 @@ export function restAtCamp(run: RunState): RunState {
   const text = `Pitched early at ${wp.name}, taped your heels, dried your socks, and slept ten hours.`;
   const withLog: RunState = {
     ...next,
+    lastRestedWaypointIndex: run.waypointIndex,
     lastOutcome: { title: `Camp Rest — ${wp.name}`, text, deltas: labels },
     log: [
       {

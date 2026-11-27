@@ -12,7 +12,7 @@ interface Props {
   onComplete: () => void;
 }
 
-const BASE_DURATION_MS = 14500; // ~14.5 seconds Oregon-Trail-style march
+const BASE_DURATION_MS = 6500; // Snappy 6.5s animated march (3.2s at 2x)
 
 function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
@@ -25,7 +25,7 @@ function fmtDelta(val: number, suffix = ''): string {
 }
 
 /**
- * 15-second Spartan Oregon-Trail-style traveling sequence between stops:
+ * Snappy 6.5-second Spartan Oregon-Trail-style traveling sequence between stops:
  * Animates the woodcut hiker striding across scrolling topo ridges while
  * live Day, Miles, Elevation, Body, Morale, Food, Water, Gear, and Funds update.
  */
@@ -58,7 +58,7 @@ export function TravelAnimation({ trail, fromRun, toRun, fromWp, toWp, onComplet
         setProgress(next);
         if (next >= 1) {
           finishedRef.current = true;
-          window.setTimeout(() => onComplete(), 380);
+          window.setTimeout(() => onComplete(), 240);
           return;
         }
       }
@@ -109,36 +109,36 @@ export function TravelAnimation({ trail, fromRun, toRun, fromWp, toWp, onComplet
   const dGear = toRun.gear - fromRun.gear;
   const dCash = toRun.cash - fromRun.cash;
 
-  // Chronological trail dispatches revealed as the hiker walks (0%, 25%, 55%, 82%)
+  const campLine = useMemo(() => {
+    const raw = toRun.lastOutcome?.text ?? '';
+    const idx = raw.indexOf('Camp ');
+    return idx >= 0 ? raw.slice(idx) : null;
+  }, [toRun.lastOutcome?.text]);
+
+  // Chronological trail dispatches revealed as the hiker walks
   const dispatches = useMemo(() => {
     const items: { at: number; text: string }[] = [
       {
-        at: 0.04,
-        text: `Breaking camp at ${fromWp.name} — ${legDist} ${trail.distanceUnit} ahead (${
-          elevDiff >= 0 ? `▲ +${elevDiff.toLocaleString()} ft climb` : `▼ ${elevDiff.toLocaleString()} ft descent`
+        at: 0.02,
+        text: `Breaking camp at ${fromWp.name} — ${legDist} ${trail.distanceUnit} (${
+          elevDiff >= 0 ? `▲ +${elevDiff.toLocaleString()} ft` : `▼ ${elevDiff.toLocaleString()} ft`
         }).`,
       },
       {
-        at: 0.28,
-        text:
-          toRun.weather === 'Rain' || toRun.weather === 'Snow Squall' || toRun.weather === 'High Wind'
-            ? `Weather turns rough (${toRun.weather}). Pack straps dig in (${fmtDelta(dBody)} Body, ${fmtDelta(dMorale)} Morale).`
-            : `${toRun.weather} skies across ${toWp.region}. Steady rhythm (${fmtDelta(dGear, '%')} Shoes/Gear).`,
+        at: 0.3,
+        text: `${toRun.weather} across ${toWp.region}: ${fmtDelta(dBody)} Body · ${fmtDelta(dMorale)} Morale · ${fmtDelta(dGear, '%')} Shoes${
+          dCash < 0 ? ` · ${formatMoney(dCash, trail)} Funds` : ''
+        }.`,
       },
       {
-        at: 0.58,
+        at: 0.6,
         text:
-          dCash < 0
-            ? `Burned ${Math.abs(dFood).toFixed(1)}d rations & spent ${formatMoney(Math.abs(dCash), trail)} on bunk/food along the leg.`
-            : `Cooked camp dinner & burned ${Math.abs(dFood).toFixed(1)}d of rations (${curFood.toFixed(1)}d left in pack).`,
-      },
-      {
-        at: 0.84,
-        text: `Closing in on ${toWp.name} (${toWp.elevationFt.toLocaleString()} ft) on Day ${toRun.day} (${formatDayOfYear(toRun.dayOfYear)}).`,
+          campLine ??
+          `Burned ${Math.abs(dFood).toFixed(1)}d of rations (${toRun.foodDays.toFixed(1)}d left in pack).`,
       },
     ];
     return items;
-  }, [fromWp.name, legDist, trail, elevDiff, toRun.weather, toRun.day, toRun.dayOfYear, toWp.region, toWp.name, toWp.elevationFt, dBody, dMorale, dGear, dCash, dFood, curFood]);
+  }, [fromWp.name, legDist, trail, elevDiff, toRun.weather, toRun.foodDays, toWp.region, dBody, dMorale, dGear, dCash, dFood, campLine]);
 
   const activeDispatches = dispatches.filter((d) => progress >= d.at);
   const stridePhase = progress * 44;

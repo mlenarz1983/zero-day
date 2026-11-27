@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ARCHETYPES, GEAR_ITEMS } from '../data/archetypes';
+import { getFoodName, MAX_FOOD_DAYS, type FoodItemId } from '../data/food';
 import {
   acceptTrailName,
   advanceLeg,
@@ -19,6 +20,7 @@ import { TopoHeader } from './TopoHeader';
 import { TrailVignette } from './TrailVignette';
 import { TravelAnimation } from './TravelAnimation';
 import { FieldNoteModal } from './FieldNoteModal';
+import { FoodBagModal } from './FoodBagModal';
 import { MicroGameModal } from './MicroGameModal';
 import type { CampMode, PaceMode, RationMode, RunState, TrailConfig, Waypoint } from '../types/game';
 
@@ -37,13 +39,23 @@ interface ActiveMarch {
   toWp: Waypoint;
 }
 
+interface StatFlash {
+  body?: number;
+  morale?: number;
+  food?: number;
+  water?: number;
+  gear?: number;
+  cash?: number;
+  special?: number;
+  key: number;
+}
+
 /**
- * Spartan, high-clarity active hike screen:
- * Single focused column with ONLY ONE primary card at a time:
- *   1) Traveling Animation (~15s animated hike with live ticking stats)
- *   2) Active Event Dilemma (numbered [1] [2] [3] choices)
- *   3) Stop Action Menu ("WHAT DO YOU DO AT [STOP]?" with numbered choices)
- * Full Dual Topo Map, Trail Log, and Kit open cleanly on demand from the slim top bar.
+ * Spartan, unmistakable active hike screen:
+ *  - Stark top ledger with live flashing delta pills whenever any stat changes
+ *  - Clearly framed Action Zone ("YOUR ACTIONS · COMMITTED IMMEDIATELY · NO UNDO")
+ *  - Instant rubber-stamp action receipt directly inside the Action Zone
+ *  - Real 5-day Food Bag & Camp Kitchen + snappy 6.5s animated travel between stops
  */
 export function HikeScreen({ trail, run, onUpdateRun, onOpenSaves, onExitToTitle }: Props) {
   const [march, setMarch] = useState<ActiveMarch | null>(null);
@@ -51,24 +63,54 @@ export function HikeScreen({ trail, run, onUpdateRun, onOpenSaves, onExitToTitle
   const [showMapModal, setShowMapModal] = useState(false);
   const [showLogModal, setShowLogModal] = useState(false);
   const [showKitModal, setShowKitModal] = useState(false);
+  const [showFoodModal, setShowFoodModal] = useState(false);
   const [inspectedWp, setInspectedWp] = useState<Waypoint | null>(null);
   const [customTrailName, setCustomTrailName] = useState('');
+  const [actionReceipt, setActionReceipt] = useState<{ text: string; key: number } | null>(null);
+  const [statFlash, setStatFlash] = useState<StatFlash | null>(null);
+
+  const flashTimer = useRef<number | null>(null);
 
   const wp = trail.waypoints[run.waypointIndex];
   const nextWp = trail.waypoints[run.waypointIndex + 1];
   const arch = ARCHETYPES.find((a) => a.id === run.archetypeId) ?? ARCHETYPES[0];
   const daysLeft = Math.max(0, trail.seasonDeadlineDay - run.dayOfYear);
   const pctDone = Math.round((wp.distance / trail.totalDistance) * 100);
+  const pantry = (run.pantry ?? []) as FoodItemId[];
+  const alreadyRestedHere = run.lastRestedWaypointIndex === run.waypointIndex;
 
-  const resupplyCost = scaleCurrency(55, trail);
   const zeroCost = scaleCurrency(70, trail);
   const repairCost = scaleCurrency(85, trail);
   const clinicCost = scaleCurrency(45, trail);
+
+  const commitRunWithFeedback = useCallback(
+    (next: RunState, receiptMsg?: string) => {
+      const flash: StatFlash = {
+        body: next.body - run.body,
+        morale: next.morale - run.morale,
+        food: Math.round((next.foodDays - run.foodDays) * 10) / 10,
+        water: next.water - run.water,
+        gear: next.gear - run.gear,
+        cash: next.cash - run.cash,
+        special: next.specialGauge - run.specialGauge,
+        key: Date.now(),
+      };
+      setStatFlash(flash);
+      if (receiptMsg) {
+        setActionReceipt({ text: receiptMsg, key: Date.now() });
+      }
+      if (flashTimer.current) window.clearTimeout(flashTimer.current);
+      flashTimer.current = window.setTimeout(() => setStatFlash(null), 2600);
+      onUpdateRun(next);
+    },
+    [onUpdateRun, run]
+  );
 
   const handleStartMarch = useCallback(() => {
     if (!nextWp || march) return;
     hapticTap();
     setShowStrategy(false);
+    setActionReceipt(null);
     const nextRun = advanceLeg(run);
     setMarch({
       fromRun: run,
@@ -89,19 +131,37 @@ export function HikeScreen({ trail, run, onUpdateRun, onOpenSaves, onExitToTitle
   const handleTown = useCallback(
     (action: TownActionKind) => {
       hapticStamp();
-      onUpdateRun(performTownAction(run, action));
+      const next = performTownAction(run, action);
+      if (next === run) return;
+      const summary = next.lastOutcome
+        ? `✓ COMMITTED: ${next.lastOutcome.title} (${next.lastOutcome.deltas.join(' · ')})`
+        : '✓ ACTION COMMITTED';
+      commitRunWithFeedback(next, summary);
     },
-    [onUpdateRun, run]
+    [commitRunWithFeedback, run]
   );
 
   const handleRestAtCamp = useCallback(() => {
-    hapticTap();
-    onUpdateRun(restAtCamp(run));
-  }, [onUpdateRun, run]);
+    hapticStamp();
+    const next = restAtCamp(run);
+    if (next === run) return;
+    const summary = next.lastOutcome
+      ? `✓ COMMITTED: ${next.lastOutcome.title} (${next.lastOutcome.deltas.join(' · ')})`
+      : '✓ RESTED AT CAMP';
+    commitRunWithFeedback(next, summary);
+  }, [commitRunWithFeedback, run]);
 
-  // Number key shortcuts (1-6) when on Event choices
+  // Number key shortcuts (1-3) for Event dilemmas
   useEffect(() => {
-    if (march || run.pendingMicroGame || showMapModal || showLogModal || showKitModal || inspectedWp) {
+    if (
+      march ||
+      run.pendingMicroGame ||
+      showMapModal ||
+      showLogModal ||
+      showKitModal ||
+      showFoodModal ||
+      inspectedWp
+    ) {
       return;
     }
     function onKey(e: KeyboardEvent) {
@@ -113,14 +173,29 @@ export function HikeScreen({ trail, run, onUpdateRun, onOpenSaves, onExitToTitle
           if (!c.requireCash || run.cash >= c.requireCash) {
             e.preventDefault();
             hapticTap();
-            onUpdateRun(resolveEventChoice(run, c));
+            const next = resolveEventChoice(run, c);
+            commitRunWithFeedback(
+              next,
+              next.lastOutcome
+                ? `✓ CHOSE: ${next.lastOutcome.title} (${next.lastOutcome.deltas.join(' · ')})`
+                : undefined
+            );
           }
         }
       }
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [inspectedWp, march, onUpdateRun, run, showKitModal, showLogModal, showMapModal]);
+  }, [
+    commitRunWithFeedback,
+    inspectedWp,
+    march,
+    run,
+    showFoodModal,
+    showKitModal,
+    showLogModal,
+    showMapModal,
+  ]);
 
   const setPace = (pace: PaceMode) => {
     hapticTap();
@@ -134,6 +209,18 @@ export function HikeScreen({ trail, run, onUpdateRun, onOpenSaves, onExitToTitle
     hapticTap();
     onUpdateRun({ ...run, camp });
   };
+
+  function renderFlashBadge(val: number | undefined, suffix = '', isMoney = false) {
+    if (!val || val === 0) return null;
+    const text = isMoney
+      ? `${val > 0 ? '+' : ''}${formatMoney(val, trail)}`
+      : `${val > 0 ? '+' : ''}${val}${suffix}`;
+    return (
+      <span className={`ledger-delta-pill ${val > 0 ? 'pos' : 'neg'}`} key={statFlash?.key}>
+        {text}
+      </span>
+    );
+  }
 
   return (
     <main className="spartan-wrap">
@@ -172,10 +259,20 @@ export function HikeScreen({ trail, run, onUpdateRun, onOpenSaves, onExitToTitle
             className="topo-topbar-btn"
             onClick={() => {
               hapticTap();
+              setShowFoodModal(true);
+            }}
+          >
+            Food Bag ({pantry.length})
+          </button>
+          <button
+            type="button"
+            className="topo-topbar-btn"
+            onClick={() => {
+              hapticTap();
               setShowLogModal(true);
             }}
           >
-            Log ({run.log.length})
+            Log
           </button>
           <button
             type="button"
@@ -210,7 +307,7 @@ export function HikeScreen({ trail, run, onUpdateRun, onOpenSaves, onExitToTitle
         </div>
       </header>
 
-      {/* 2. Slim Real-Time Trail Progress & GPS Ribbon (click to inspect full Dual Topo Map) */}
+      {/* 2. Slim Real-Time Trail Progress & GPS Ribbon */}
       <button
         type="button"
         className="spartan-progress-strip"
@@ -227,7 +324,7 @@ export function HikeScreen({ trail, run, onUpdateRun, onOpenSaves, onExitToTitle
           <span>
             {wp.elevationFt.toLocaleString()} ft · {formatCoords(wp.lat, wp.lon)} ·{' '}
             <span style={{ color: daysLeft <= 18 ? 'var(--warn)' : 'inherit' }}>
-              {daysLeft}d to cutoff
+              {daysLeft}d left
             </span>
           </span>
         </div>
@@ -236,51 +333,60 @@ export function HikeScreen({ trail, run, onUpdateRun, onOpenSaves, onExitToTitle
         </div>
       </button>
 
-      {/* 3. Stark Single-Row Stat Ledger (hidden during TravelAnimation since TravelAnimation shows live ticking stats) */}
+      {/* 3. Stark Single-Row Stat Ledger with Live Delta Flashes */}
       {!march && (
         <section className="spartan-ledger" aria-label="Hiker vital stats">
-          <div className={`ledger-cell ${run.body <= 28 ? 'danger' : ''}`}>
+          <div className={`ledger-cell ${run.body <= 28 ? 'danger' : ''} ${statFlash?.body ? 'flashing' : ''}`}>
             <span>BODY</span>
             <strong>{run.body}%</strong>
+            {renderFlashBadge(statFlash?.body)}
           </div>
-          <div className={`ledger-cell ${run.morale <= 28 ? 'danger' : ''}`}>
+          <div className={`ledger-cell ${run.morale <= 28 ? 'danger' : ''} ${statFlash?.morale ? 'flashing' : ''}`}>
             <span>MORALE</span>
             <strong>{run.morale}%</strong>
+            {renderFlashBadge(statFlash?.morale)}
           </div>
-          <div className={`ledger-cell ${run.foodDays <= 1.2 ? 'danger' : ''}`}>
-            <span>FOOD</span>
-            <strong>{run.foodDays.toFixed(1)}d</strong>
+          <div className={`ledger-cell ${run.foodDays <= 1.2 ? 'danger' : ''} ${statFlash?.food ? 'flashing' : ''}`}>
+            <span>FOOD (5d MAX)</span>
+            <strong>
+              {run.foodDays.toFixed(1)}/{MAX_FOOD_DAYS.toFixed(0)}d
+            </strong>
+            {renderFlashBadge(statFlash?.food, 'd')}
           </div>
-          <div className={`ledger-cell ${run.water <= 28 ? 'danger' : ''}`}>
+          <div className={`ledger-cell ${run.water <= 28 ? 'danger' : ''} ${statFlash?.water ? 'flashing' : ''}`}>
             <span>WATER</span>
             <strong>{run.water}%</strong>
+            {renderFlashBadge(statFlash?.water, '%')}
           </div>
-          <div className={`ledger-cell ${run.gear <= 28 ? 'danger' : ''}`}>
+          <div className={`ledger-cell ${run.gear <= 28 ? 'danger' : ''} ${statFlash?.gear ? 'flashing' : ''}`}>
             <span>SHOES</span>
             <strong>{run.gear}%</strong>
+            {renderFlashBadge(statFlash?.gear, '%')}
           </div>
-          <div className="ledger-cell">
+          <div className={`ledger-cell ${statFlash?.cash ? 'flashing' : ''}`}>
             <span>FUNDS</span>
             <strong>{formatMoney(run.cash, trail)}</strong>
+            {renderFlashBadge(statFlash?.cash, '', true)}
           </div>
-          <div className="ledger-cell" title={trail.signatureGauge.description}>
+          <div className={`ledger-cell ${statFlash?.special ? 'flashing' : ''}`} title={trail.signatureGauge.description}>
             <span>{trail.signatureGauge.shortLabel}</span>
             <strong>
               {run.specialGauge}
               {trail.signatureGauge.unit}
             </strong>
+            {renderFlashBadge(statFlash?.special)}
           </div>
         </section>
       )}
 
-      {/* Active Ailment Alert (only shown if injured/sick) */}
+      {/* Active Ailment Alert */}
       {!march && run.conditions.length > 0 && (
         <div className="spartan-alert" role="status">
-          <strong>ACTIVE AILMENT:</strong> {run.conditions.join(' · ')} — Visit a town clinic or take a Zero Day to recover.
+          <strong>ACTIVE AILMENT:</strong> {run.conditions.join(' · ')} — Visit a town clinic or take a Zero Day.
         </div>
       )}
 
-      {/* Organic Trail Name Ceremony (only when newly offered) */}
+      {/* Organic Trail Name Ceremony */}
       {!march && run.trailNameCandidate && (
         <section className="trail-name-offer" aria-label="Trail name bestowed">
           <div className="section-label" style={{ marginBottom: '0.3rem' }}>
@@ -296,7 +402,10 @@ export function HikeScreen({ trail, run, onUpdateRun, onOpenSaves, onExitToTitle
               className="btn btn-primary btn-sm"
               onClick={() => {
                 hapticStamp();
-                onUpdateRun(acceptTrailName(run));
+                commitRunWithFeedback(
+                  acceptTrailName(run),
+                  `✓ TRAIL NAME ACCEPTED: "${run.trailNameCandidate!.name}" (+6 Morale)`
+                );
               }}
             >
               Accept &ldquo;{run.trailNameCandidate.name}&rdquo; (+6 Morale)
@@ -326,7 +435,10 @@ export function HikeScreen({ trail, run, onUpdateRun, onOpenSaves, onExitToTitle
                 className="btn btn-sm"
                 onClick={() => {
                   hapticStamp();
-                  onUpdateRun(acceptTrailName(run, customTrailName));
+                  commitRunWithFeedback(
+                    acceptTrailName(run, customTrailName),
+                    `✓ TRAIL NAME SET: "${customTrailName.trim()}"`
+                  );
                 }}
               >
                 Use Custom
@@ -355,7 +467,7 @@ export function HikeScreen({ trail, run, onUpdateRun, onOpenSaves, onExitToTitle
             biomeOverride={run.activeEvent.biome}
           />
           <div style={{ display: 'flex', gap: '0.45rem', alignItems: 'center', marginBottom: '0.35rem' }}>
-            <span className="stamp-tag stamp-accent">ON-TRAIL DECISION</span>
+            <span className="stamp-tag stamp-accent">ON-TRAIL ENCOUNTER</span>
             <span className="stamp-tag">{run.activeEvent.category}</span>
           </div>
           <h2 className="event-title">{run.activeEvent.title}</h2>
@@ -364,36 +476,48 @@ export function HikeScreen({ trail, run, onUpdateRun, onOpenSaves, onExitToTitle
             <aside className="lore-aside">{run.activeEvent.loreNote}</aside>
           )}
 
-          <div className="choice-prompt-bar">CHOOSE AN OPTION (1–{run.activeEvent.choices.length}):</div>
-          <div className="choice-list">
-            {run.activeEvent.choices.map((choice, idx) => {
-              const needsCash = choice.requireCash && run.cash < choice.requireCash;
-              return (
-                <button
-                  key={choice.id}
-                  type="button"
-                  className="spartan-choice-btn"
-                  disabled={Boolean(needsCash)}
-                  onClick={() => {
-                    hapticTap();
-                    onUpdateRun(resolveEventChoice(run, choice));
-                  }}
-                >
-                  <span className="choice-num">{idx + 1}</span>
-                  <span className="choice-copy">
-                    <span className="choice-label">{choice.label}</span>
-                    <span className="choice-sub">
-                      {choice.sublabel || ''}
-                      {needsCash
-                        ? ` · Need ${formatMoney(choice.requireCash!, trail)}`
-                        : choice.requireCash
-                          ? ` · Costs ${formatMoney(choice.requireCash, trail)}`
-                          : ''}
+          {/* Stark Framed Action Zone */}
+          <div className="action-zone">
+            <div className="action-zone-bar">
+              <span>▸ MAKE YOUR DECISION (KEYS 1–{run.activeEvent.choices.length})</span>
+              <span className="action-final-pill">FINAL · NO UNDO</span>
+            </div>
+            <div className="choice-list">
+              {run.activeEvent.choices.map((choice, idx) => {
+                const needsCash = choice.requireCash && run.cash < choice.requireCash;
+                return (
+                  <button
+                    key={choice.id}
+                    type="button"
+                    className="spartan-choice-btn"
+                    disabled={Boolean(needsCash)}
+                    onClick={() => {
+                      hapticTap();
+                      const next = resolveEventChoice(run, choice);
+                      commitRunWithFeedback(
+                        next,
+                        next.lastOutcome
+                          ? `✓ COMMITTED: ${next.lastOutcome.title} (${next.lastOutcome.deltas.join(' · ')})`
+                          : undefined
+                      );
+                    }}
+                  >
+                    <span className="choice-num">{idx + 1}</span>
+                    <span className="choice-copy">
+                      <span className="choice-label">{choice.label}</span>
+                      <span className="choice-sub">
+                        {choice.sublabel || ''}
+                        {needsCash
+                          ? ` · Need ${formatMoney(choice.requireCash!, trail)}`
+                          : choice.requireCash
+                            ? ` · Costs ${formatMoney(choice.requireCash, trail)}`
+                            : ''}
+                      </span>
                     </span>
-                  </span>
-                </button>
-              );
-            })}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </section>
       ) : (
@@ -430,233 +554,287 @@ export function HikeScreen({ trail, run, onUpdateRun, onOpenSaves, onExitToTitle
             </div>
           )}
 
-          {/* Crystal-Clear Numbered Stop Decision Menu */}
-          <div className="choice-prompt-bar">
-            WHAT DO YOU DO AT {wp.name.toUpperCase()}?
-          </div>
+          {/* STARK, UNMISTAKABLE ACTION SECTION */}
+          <div className="action-zone">
+            <div className="action-zone-bar">
+              <span>▸ YOUR ACTIONS AT {wp.name.toUpperCase()}</span>
+              <span className="action-final-pill">COMMITTED IMMEDIATELY · NO UNDO</span>
+            </div>
 
-          <div className="choice-list">
-            {/* Option 1: Always Hike On to the Next Granular Stop */}
-            {nextWp && (
-              <button
-                type="button"
-                className="spartan-choice-btn primary"
-                onClick={handleStartMarch}
-              >
-                <span className="choice-num">1</span>
-                <span className="choice-copy">
-                  <span className="choice-label">
-                    Hike On → {nextWp.name}
-                  </span>
-                  <span className="choice-sub">
-                    {nextWp.distance - wp.distance} {trail.distanceUnit} ·{' '}
-                    {nextWp.elevationFt >= wp.elevationFt ? '▲ +' : '▼ '}
-                    {Math.abs(nextWp.elevationFt - wp.elevationFt).toLocaleString()} ft · Pace:{' '}
-                    {run.pace} · Rations: {run.rations}
-                  </span>
-                </span>
-              </button>
+            {/* Instant Rubber-Stamp Receipt directly inside the Action Zone */}
+            {actionReceipt && (
+              <div className="committed-toast" key={actionReceipt.key} role="status" aria-live="polite">
+                {actionReceipt.text}
+              </div>
             )}
 
-            {/* Town Choices vs. Wilderness Camp Choices */}
-            {wp.isResupply ? (
-              <>
+            <div className="choice-list">
+              {/* Option 1: Always Hike On */}
+              {nextWp && (
                 <button
                   type="button"
-                  className="spartan-choice-btn"
-                  disabled={run.cash < resupplyCost}
-                  onClick={() => handleTown('resupply')}
+                  className="spartan-choice-btn primary"
+                  onClick={handleStartMarch}
                 >
-                  <span className="choice-num">2</span>
+                  <span className="choice-num">1</span>
                   <span className="choice-copy">
                     <span className="choice-label">
-                      Resupply Food Pack (+4d Food, Full Water)
+                      Hike On → {nextWp.name}
                     </span>
                     <span className="choice-sub">
-                      Costs {formatMoney(resupplyCost, trail)} · Currently {run.foodDays.toFixed(1)}d food
+                      {nextWp.distance - wp.distance} {trail.distanceUnit} ·{' '}
+                      {nextWp.elevationFt >= wp.elevationFt ? '▲ +' : '▼ '}
+                      {Math.abs(nextWp.elevationFt - wp.elevationFt).toLocaleString()} ft · Pace:{' '}
+                      {run.pace} · Rations: {run.rations}
                     </span>
                   </span>
+                  <span className="action-cost-tag">DEPART →</span>
                 </button>
+              )}
 
-                <button
-                  type="button"
-                  className="spartan-choice-btn"
-                  disabled={run.cash < zeroCost}
-                  onClick={() => handleTown('zero-day')}
-                >
-                  <span className="choice-num">3</span>
-                  <span className="choice-copy">
-                    <span className="choice-label">
-                      Take a Zero Day (+22 Body, +20 Morale, Laundry &amp; Shower)
-                    </span>
-                    <span className="choice-sub">
-                      Costs {formatMoney(zeroCost, trail)} · +1 Day · Cures ailments
-                    </span>
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  className="spartan-choice-btn"
-                  disabled={run.cash < repairCost || run.gear >= 98}
-                  onClick={() => handleTown('repair-gear')}
-                >
-                  <span className="choice-num">4</span>
-                  <span className="choice-copy">
-                    <span className="choice-label">
-                      Outfitter: Fresh Shoes &amp; Gear Tune-Up (+35% Shoes/Gear)
-                    </span>
-                    <span className="choice-sub">
-                      Costs {formatMoney(repairCost, trail)} · Shoes currently {run.gear}%
-                    </span>
-                  </span>
-                </button>
-
-                {run.conditions.length > 0 && (
-                  <button
-                    type="button"
-                    className="spartan-choice-btn"
-                    disabled={run.cash < clinicCost}
-                    onClick={() => handleTown('cure-body')}
-                  >
-                    <span className="choice-num">!</span>
-                    <span className="choice-copy">
-                      <span className="choice-label">
-                        Visit Clinic &amp; Foot Care (Cure {run.conditions[0]}, +18 Body)
-                      </span>
-                      <span className="choice-sub">Costs {formatMoney(clinicCost, trail)}</span>
-                    </span>
-                  </button>
-                )}
-              </>
-            ) : (
+              {/* Option 2: Real Food Bag / Town Grocery Resupply & Disgusting Combos */}
               <button
                 type="button"
                 className="spartan-choice-btn"
-                disabled={run.foodDays < 0.7}
-                onClick={handleRestAtCamp}
+                onClick={() => {
+                  hapticTap();
+                  setShowFoodModal(true);
+                }}
               >
                 <span className="choice-num">2</span>
                 <span className="choice-copy">
                   <span className="choice-label">
-                    Camp Early &amp; Rest (+14 Body, +10 Morale, Tape Feet)
+                    {wp.isResupply
+                      ? 'Town Grocery & Food Bag (Stock Staples / Cook Combos)'
+                      : 'Open Food Bag & Cook a Camp Combo'}
                   </span>
                   <span className="choice-sub">
-                    Free · +1 Day · Uses 0.7d food
+                    Bag: {run.foodDays.toFixed(1)}/{MAX_FOOD_DAYS.toFixed(0)}d ·{' '}
+                    {pantry.length > 0
+                      ? pantry
+                          .slice(0, 4)
+                          .map((id) => getFoodName(id, trail.id))
+                          .join(', ')
+                      : 'Empty crumbs'}
                   </span>
                 </span>
+                <span className="action-cost-tag">
+                  {wp.isResupply ? 'SHOP / COOK' : 'COOK'}
+                </span>
               </button>
-            )}
 
-            {/* Toggle Pace / Rations / Lodging Drawer */}
-            <button
-              type="button"
-              className="spartan-choice-btn"
-              onClick={() => {
-                hapticTap();
-                setShowStrategy((s) => !s);
-              }}
-            >
-              <span className="choice-num">{wp.isResupply ? '5' : '3'}</span>
-              <span className="choice-copy">
-                <span className="choice-label">
-                  {showStrategy ? 'Hide' : 'Adjust'} Pace, Rations &amp; Lodging
-                </span>
-                <span className="choice-sub">
-                  Currently: {run.pace} pace · {run.rations} rations · {run.camp} overnight
-                </span>
-              </span>
-            </button>
+              {/* Town Choices vs. Wilderness Camp Rest */}
+              {wp.isResupply ? (
+                <>
+                  <button
+                    type="button"
+                    className="spartan-choice-btn"
+                    disabled={run.cash < zeroCost}
+                    onClick={() => handleTown('zero-day')}
+                  >
+                    <span className="choice-num">3</span>
+                    <span className="choice-copy">
+                      <span className="choice-label">
+                        Take a Zero Day (+22 Body, +20 Morale, Laundry &amp; Shower)
+                      </span>
+                      <span className="choice-sub">
+                        {alreadyRestedHere
+                          ? '✓ Already took a Zero here (can take a Double Zero)'
+                          : '+1 Day · Cures active ailments · Irreversible'}
+                      </span>
+                    </span>
+                    <span className="action-cost-tag">
+                      -{formatMoney(zeroCost, trail)} · +1d
+                    </span>
+                  </button>
 
-            {showStrategy && (
-              <div className="lever-grid" style={{ margin: '0.25rem 0 0.25rem' }}>
-                <div className="lever-group">
-                  <div className="lever-title">Pace</div>
-                  <div className="lever-pills">
-                    {(
-                      [
-                        ['cruising', 'Cruising'],
-                        ['steady', 'Steady'],
-                        ['crushing', 'Crushing 25+'],
-                      ] as const
-                    ).map(([val, label]) => (
-                      <button
-                        key={val}
-                        type="button"
-                        className={`lever-btn ${run.pace === val ? 'active' : ''}`}
-                        onClick={() => setPace(val)}
-                      >
-                        {label}
-                      </button>
-                    ))}
+                  <button
+                    type="button"
+                    className="spartan-choice-btn"
+                    disabled={run.cash < repairCost || run.gear >= 98}
+                    onClick={() => handleTown('repair-gear')}
+                  >
+                    <span className="choice-num">4</span>
+                    <span className="choice-copy">
+                      <span className="choice-label">
+                        Outfitter: Fresh Shoes &amp; Gear Tune-Up (+35% Shoes)
+                      </span>
+                      <span className="choice-sub">
+                        {run.gear >= 98 ? '✓ Shoes & gear already at peak condition' : `Currently ${run.gear}% · Irreversible`}
+                      </span>
+                    </span>
+                    <span className="action-cost-tag">
+                      {run.gear >= 98 ? 'MAX' : `-${formatMoney(repairCost, trail)}`}
+                    </span>
+                  </button>
+
+                  {run.conditions.length > 0 && (
+                    <button
+                      type="button"
+                      className="spartan-choice-btn"
+                      disabled={run.cash < clinicCost}
+                      onClick={() => handleTown('cure-body')}
+                    >
+                      <span className="choice-num">!</span>
+                      <span className="choice-copy">
+                        <span className="choice-label">
+                          Clinic &amp; Foot Care (Cure {run.conditions[0]}, +18 Body)
+                        </span>
+                        <span className="choice-sub">Irreversible town visit</span>
+                      </span>
+                      <span className="action-cost-tag">
+                        -{formatMoney(clinicCost, trail)}
+                      </span>
+                    </button>
+                  )}
+                </>
+              ) : (
+                <button
+                  type="button"
+                  className="spartan-choice-btn"
+                  disabled={run.foodDays < 0.7 || alreadyRestedHere}
+                  onClick={handleRestAtCamp}
+                >
+                  <span className="choice-num">3</span>
+                  <span className="choice-copy">
+                    <span className="choice-label">
+                      {alreadyRestedHere
+                        ? '✓ Rested at This Camp'
+                        : 'Camp Early & Rest (+14 Body, +10 Morale, Tape Feet)'}
+                    </span>
+                    <span className="choice-sub">
+                      {alreadyRestedHere
+                        ? 'Already rested here — time to hike on.'
+                        : 'Free · +1 Day · Uses 0.7d food · Irreversible'}
+                    </span>
+                  </span>
+                  <span className="action-cost-tag">
+                    {alreadyRestedHere ? 'DONE' : '-0.7d FOOD · +1d'}
+                  </span>
+                </button>
+              )}
+
+              {/* Strategy Settings Toggle (Reversible Preferences) */}
+              <button
+                type="button"
+                className="spartan-choice-btn"
+                onClick={() => {
+                  hapticTap();
+                  setShowStrategy((s) => !s);
+                }}
+              >
+                <span className="choice-num">{wp.isResupply ? '5' : '4'}</span>
+                <span className="choice-copy">
+                  <span className="choice-label">
+                    {showStrategy ? 'Hide' : 'Adjust'} Pace, Rations &amp; Overnight Style
+                  </span>
+                  <span className="choice-sub">
+                    {run.pace} pace · {run.rations} rations · {run.camp} camp (free to tweak)
+                  </span>
+                </span>
+                <span className="action-cost-tag">{showStrategy ? 'CLOSE' : 'TWEAK'}</span>
+              </button>
+
+              {showStrategy && (
+                <div className="lever-grid" style={{ margin: '0.2rem 0' }}>
+                  <div className="lever-group">
+                    <div className="lever-title">Pace</div>
+                    <div className="lever-pills">
+                      {(
+                        [
+                          ['cruising', 'Cruising'],
+                          ['steady', 'Steady'],
+                          ['crushing', 'Crushing 25+'],
+                        ] as const
+                      ).map(([val, label]) => (
+                        <button
+                          key={val}
+                          type="button"
+                          className={`lever-btn ${run.pace === val ? 'active' : ''}`}
+                          onClick={() => setPace(val)}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="lever-group">
+                    <div className="lever-title">Rations</div>
+                    <div className="lever-pills">
+                      {(
+                        [
+                          ['lean', 'Lean'],
+                          ['normal', 'Normal'],
+                          ['feast', 'Hiker Hunger'],
+                        ] as const
+                      ).map(([val, label]) => (
+                        <button
+                          key={val}
+                          type="button"
+                          className={`lever-btn ${run.rations === val ? 'active' : ''}`}
+                          onClick={() => setRations(val)}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="lever-group">
+                    <div className="lever-title">Overnight</div>
+                    <div className="lever-pills">
+                      {(
+                        [
+                          ['stealth', 'Stealth'],
+                          ['shelter', 'Shelter/Hut'],
+                          ['town', 'Bunk/Inn'],
+                        ] as const
+                      ).map(([val, label]) => (
+                        <button
+                          key={val}
+                          type="button"
+                          className={`lever-btn ${run.camp === val ? 'active' : ''}`}
+                          onClick={() => setCamp(val)}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 </div>
-                <div className="lever-group">
-                  <div className="lever-title">Rations</div>
-                  <div className="lever-pills">
-                    {(
-                      [
-                        ['lean', 'Lean'],
-                        ['normal', 'Normal'],
-                        ['feast', 'Hiker Hunger'],
-                      ] as const
-                    ).map(([val, label]) => (
-                      <button
-                        key={val}
-                        type="button"
-                        className={`lever-btn ${run.rations === val ? 'active' : ''}`}
-                        onClick={() => setRations(val)}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <div className="lever-group">
-                  <div className="lever-title">Overnight</div>
-                  <div className="lever-pills">
-                    {(
-                      [
-                        ['stealth', 'Stealth'],
-                        ['shelter', 'Shelter/Hut'],
-                        ['town', 'Bunk/Inn'],
-                      ] as const
-                    ).map(([val, label]) => (
-                      <button
-                        key={val}
-                        type="button"
-                        className={`lever-btn ${run.camp === val ? 'active' : ''}`}
-                        onClick={() => setCamp(val)}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            )}
+              )}
 
-            {/* Read Field Note & Sign Shelter Register */}
-            <button
-              type="button"
-              className="spartan-choice-btn"
-              onClick={() => {
-                hapticTap();
-                setInspectedWp(wp);
-              }}
-            >
-              <span className="choice-num">{wp.isResupply ? '6' : '4'}</span>
-              <span className="choice-copy">
-                <span className="choice-label">
-                  Read Field Note &amp; Sign Shelter Register
+              {/* Field Note & Shelter Register */}
+              <button
+                type="button"
+                className="spartan-choice-btn"
+                onClick={() => {
+                  hapticTap();
+                  setInspectedWp(wp);
+                }}
+              >
+                <span className="choice-num">{wp.isResupply ? '6' : '5'}</span>
+                <span className="choice-copy">
+                  <span className="choice-label">
+                    Read Field Note &amp; Sign Shelter Register
+                  </span>
+                  <span className="choice-sub">{wp.tag}</span>
                 </span>
-                <span className="choice-sub">
-                  {wp.tag}
-                </span>
-              </span>
-            </button>
+                <span className="action-cost-tag">INFO</span>
+              </button>
+            </div>
           </div>
         </section>
+      )}
+
+      {/* Town Grocery & Camp Kitchen Modal */}
+      {showFoodModal && (
+        <FoodBagModal
+          trail={trail}
+          run={run}
+          isTown={Boolean(wp.isResupply)}
+          onUpdateRun={(next, receipt) => commitRunWithFeedback(next, receipt)}
+          onClose={() => setShowFoodModal(false)}
+        />
       )}
 
       {/* Full Dual Topo Map & Elevation Profile Modal */}
@@ -792,7 +970,15 @@ export function HikeScreen({ trail, run, onUpdateRun, onOpenSaves, onExitToTitle
         <MicroGameModal
           kind={run.pendingMicroGame.kind}
           contextText={run.pendingMicroGame.contextText}
-          onFinish={(res) => onUpdateRun(resolveMicroGame(run, res))}
+          onFinish={(res) => {
+            const next = resolveMicroGame(run, res);
+            commitRunWithFeedback(
+              next,
+              next.lastOutcome
+                ? `✓ ${next.lastOutcome.title} (${next.lastOutcome.deltas.join(' · ')})`
+                : undefined
+            );
+          }}
         />
       )}
     </main>

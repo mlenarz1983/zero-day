@@ -226,6 +226,10 @@ export interface RunState {
   body: number;
   morale: number;
   foodDays: number;
+  /** Actual food staples stocked in the hiker's 5-day dry bag */
+  pantry: string[];
+  /** Tracks which waypoint index the player already took a Zero/Rest at to show clear feedback */
+  lastRestedWaypointIndex?: number;
   water: number;
   cash: number;
   gear: number;
