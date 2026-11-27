@@ -1281,16 +1281,75 @@ button {
   border-color: var(--ink);
 }
 
-/* Town Grocery & Disgusting Camp Kitchen Modal */
-.grocery-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 0.5rem;
+/* 3-Tier Stop UX: Primary Depart CTA, Service Tiles, Inline Before→After Confirm & Utility Strip */
+.depart-cta {
+  width: 100%;
+  text-align: left;
+  padding: 0.9rem 1.05rem;
+  margin-bottom: 0.95rem;
+  background: var(--accent);
+  color: #faf6ed;
+  border: 2.5px solid var(--ink);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 3px 0 var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  transition: transform 0.08s ease, background-color 0.1s ease;
 }
 
-.grocery-item-btn {
+.depart-cta:hover {
+  background: color-mix(in srgb, var(--accent) 88%, black);
+  transform: translateY(-1px);
+}
+
+.depart-cta-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+}
+
+.depart-cta-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  opacity: 0.85;
+}
+
+.depart-cta strong {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  line-height: 1.15;
+}
+
+.depart-cta small {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  opacity: 0.9;
+}
+
+.depart-arrow {
+  font-family: var(--font-mono);
+  font-size: 1.5rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.services-zone {
+  margin-bottom: 0.85rem;
+}
+
+.service-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 0.55rem;
+}
+
+.service-tile {
   text-align: left;
-  padding: 0.65rem 0.75rem;
+  padding: 0.7rem 0.8rem;
   background: var(--paper);
   border: 2px solid var(--ink);
   border-radius: var(--radius-sm);
@@ -1298,30 +1357,195 @@ button {
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
+  transition: transform 0.08s ease, background-color 0.1s ease;
 }
 
-.grocery-item-btn:hover:not(:disabled) {
+.service-tile:hover:not(:disabled) {
   background: var(--accent-soft);
   transform: translateY(-1px);
 }
 
-.grocery-item-btn:disabled {
-  opacity: 0.45;
+.service-tile.armed {
+  border-color: var(--stamp);
+  background: var(--warn-soft);
+  box-shadow: 0 2px 0 var(--stamp);
+}
+
+.service-tile:disabled {
+  opacity: 0.42;
   cursor: not-allowed;
   box-shadow: none;
+}
+
+.service-tile-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.45rem;
+  font-size: 0.94rem;
+}
+
+.service-badge {
+  padding: 0.12rem 0.4rem;
+  border: 1.5px solid var(--ink);
+  border-radius: 3px;
+  background: var(--paper-card);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.service-tile small {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+}
+
+.confirm-economics-box {
+  padding: 0.75rem 0.9rem;
+  margin-bottom: 0.65rem;
+  background: var(--paper);
+  border: 2.5px solid var(--stamp);
+  border-radius: var(--radius-sm);
+  animation: stampIn 0.16s ease-out;
+}
+
+.confirm-econ-title {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 1.02rem;
+  margin-bottom: 0.4rem;
+}
+
+.confirm-econ-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.9rem;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  margin-bottom: 0.6rem;
+}
+
+.confirm-econ-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.45rem;
+}
+
+.utility-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding-top: 0.7rem;
+  border-top: 1.5px dashed rgba(30, 39, 31, 0.28);
+}
+
+.utility-link-btn {
+  padding: 0.42rem 0.72rem;
+  background: transparent;
+  border: 1.5px solid rgba(30, 39, 31, 0.4);
+  border-radius: 3px;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.utility-link-btn:hover {
+  border-color: var(--ink);
+  color: var(--ink);
+  background: var(--paper-dark);
+}
+
+/* Town Grocery Reversible Basket & 5-Day Bag Meter */
+.bag-meter {
+  position: relative;
+  height: 12px;
+  background: var(--paper-dark);
+  border: 2px solid var(--ink);
+  border-radius: 3px;
+  overflow: hidden;
+  margin-bottom: 0.85rem;
+}
+
+.bag-meter-current {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  background: var(--accent);
+  transition: width 0.2s ease;
+}
+
+.bag-meter-pending {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--stamp);
+  opacity: 0.75;
+  transition: width 0.18s ease, left 0.18s ease;
+}
+
+.grocery-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.grocery-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.55rem 0.75rem;
+  background: var(--paper);
+  border: 1.5px solid rgba(30, 39, 31, 0.45);
+  border-radius: var(--radius-sm);
+}
+
+.grocery-row.in-cart {
+  border-color: var(--ink);
+  background: var(--accent-soft);
+}
+
+.grocery-row-info {
+  flex: 1;
 }
 
 .grocery-item-top {
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
-  gap: 0.45rem;
+  align-items: baseline;
+  gap: 0.5rem;
   font-size: 0.92rem;
 }
 
-.grocery-item-btn small {
-  font-size: 0.78rem;
+.grocery-row-info small {
+  display: block;
+  font-size: 0.77rem;
   color: var(--ink-muted);
+  margin-top: 0.1rem;
+}
+
+.grocery-stepper {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-shrink: 0;
+}
+
+.checkout-bar {
+  margin-top: 0.7rem;
+  padding: 0.65rem 0.8rem;
+  background: var(--paper-dark);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-sm);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem;
 }
 
 .combo-preview-box {
@@ -1510,9 +1734,635 @@ button {
   }
 }
 
+/* ---------- Visual-First Overhaul: Sticky Real Bar, Trail Atlas, Living Hiker & Continuity ---------- */
+
+.sticky-real-bar {
+  position: sticky;
+  top: 0;
+  z-index: 25;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.45rem;
+  padding: 0.5rem 0.6rem;
+  margin-bottom: 0.7rem;
+  background: var(--paper-card);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 3px 0 var(--ink);
+}
+
+.real-cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.14rem;
+  padding: 0.25rem 0.4rem;
+  border-radius: 3px;
+  background: var(--paper);
+  border: 1.5px solid rgba(30, 39, 31, 0.22);
+  text-align: left;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.real-cell-btn {
+  cursor: pointer;
+}
+
+.real-cell-btn:hover,
+.real-cell-btn.active-cell {
+  border-color: var(--ink);
+  background: var(--accent-soft);
+}
+
+.real-cell.danger {
+  border-color: var(--danger);
+  background: var(--warn-soft);
+}
+
+.real-cell.ghosting {
+  border-color: var(--stamp);
+  background: #fdf4e3;
+}
+
+.real-cell-label {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--ink-muted);
+}
+
+.real-cell-val {
+  font-family: var(--font-mono);
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.2;
+}
+
+.real-cell-sub {
+  font-weight: 500;
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+}
+
+.ghost-arrow {
+  font-style: normal;
+  color: var(--stamp);
+  font-weight: 800;
+}
+
+.mini-meter-track {
+  position: relative;
+  height: 5px;
+  margin-top: 0.15rem;
+  background: var(--paper-dark);
+  border: 1px solid rgba(30, 39, 31, 0.35);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.mini-meter-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  background: var(--accent);
+  transition: width 0.2s ease;
+}
+
+.mini-meter-ghost-add {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: #2f854d;
+  opacity: 0.65;
+}
+
+.mini-meter-ghost-sub {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--stamp);
+  opacity: 0.72;
+}
+
+/* Always-Visible Regional Map Strip */
+.regional-map-strip {
+  margin-bottom: 0.75rem;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-sm);
+  background: var(--paper-card);
+  overflow: hidden;
+  box-shadow: var(--shadow);
+}
+
+.regional-map-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  padding: 0.4rem 0.7rem;
+  background: var(--paper-dark);
+  border-bottom: 1.5px solid var(--ink);
+}
+
+.regional-map-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.45rem;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+}
+
+.regional-map-meta span {
+  color: var(--ink-muted);
+  font-size: 0.7rem;
+}
+
+.map-expand-btn {
+  padding: 0.22rem 0.55rem;
+  font-size: 0.72rem;
+}
+
+.regional-map-canvas {
+  cursor: pointer;
+  line-height: 0;
+}
+
+.trail-map-strip-svg {
+  width: 100%;
+  height: auto;
+  max-height: 158px;
+  display: block;
+}
+
+/* Full-Trail Continental Atlas Modal */
+.atlas-sheet {
+  max-width: 780px;
+}
+
+.atlas-wonder-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.atlas-wonder-cell {
+  padding: 0.5rem 0.65rem;
+  background: var(--paper);
+  border: 1.5px solid var(--ink);
+  border-radius: 3px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+}
+
+.atlas-wonder-cell span {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--ink-muted);
+}
+
+.atlas-wonder-cell strong {
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+}
+
+.atlas-map-wrap {
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  margin-bottom: 0.75rem;
+  background: var(--paper-dark);
+}
+
+.trail-map-atlas-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.atlas-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  padding: 0.4rem 0.7rem;
+  font-size: 0.7rem;
+  background: var(--paper);
+  border-top: 1.5px solid var(--ink);
+}
+
+.atlas-elev-box {
+  border: 1.5px solid var(--ink);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  padding: 0.5rem 0.65rem;
+  margin-bottom: 0.75rem;
+}
+
+.atlas-tramily-bar {
+  padding-top: 0.35rem;
+}
+
+.atlas-tramily-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+  gap: 0.5rem;
+}
+
+.atlas-tramily-card {
+  padding: 0.55rem 0.65rem;
+  background: var(--paper);
+  border: 1.5px solid rgba(30, 39, 31, 0.35);
+  border-radius: 3px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.16rem;
+}
+
+.atlas-tramily-card span {
+  font-size: 0.72rem;
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.atlas-tramily-card small {
+  font-size: 0.75rem;
+  color: var(--ink-muted);
+}
+
+/* Living Hiker Hero Panel (Breaks the Spreadsheet Feel) */
+.hiker-hero-panel {
+  display: grid;
+  grid-template-columns: 152px 1fr;
+  gap: 0.9rem;
+  align-items: stretch;
+  padding: 0.7rem;
+  margin-bottom: 0.75rem;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-sm);
+}
+
+.living-hiker-frame {
+  border: 1.5px solid var(--ink);
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--paper-card);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.living-hiker-frame.previewing {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.living-hiker-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.hiker-hero-copy {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.hiker-identity-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  font-family: var(--font-display);
+  font-size: 1.04rem;
+}
+
+.preview-pill {
+  padding: 0.14rem 0.45rem;
+  background: #fdf4e3;
+  border: 1.5px solid var(--stamp);
+  border-radius: 3px;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--stamp);
+}
+
+.hiker-monologue {
+  margin: 0;
+  font-family: var(--font-body);
+  font-style: italic;
+  font-size: 0.96rem;
+  line-height: 1.38;
+  color: var(--ink);
+}
+
+.human-tells-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+
+.human-tell {
+  padding: 0.32rem 0.5rem;
+  background: var(--paper-card);
+  border: 1.5px solid rgba(30, 39, 31, 0.24);
+  border-radius: 3px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.06rem;
+}
+
+.human-tell span {
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--ink-muted);
+}
+
+.human-tell strong {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  line-height: 1.2;
+}
+
+.human-tell em {
+  font-style: normal;
+  color: var(--accent);
+}
+
+.tone-good {
+  color: var(--ok);
+}
+
+.tone-steady {
+  color: var(--ink);
+}
+
+.tone-warn {
+  color: #9a5508;
+}
+
+.tone-danger {
+  color: var(--danger);
+}
+
+/* Looming Multi-Leg Threat & Handwritten Shelter Register Margin Note */
+.threat-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 0.18rem;
+  padding: 0.58rem 0.78rem;
+  margin-bottom: 0.7rem;
+  background: #fdf2e6;
+  border: 2px solid var(--stamp);
+  border-left: 6px solid var(--stamp);
+  border-radius: 3px;
+  font-size: 0.85rem;
+}
+
+.threat-banner.warning {
+  background: #fce8e4;
+  border-color: var(--danger);
+  border-left-color: var(--danger);
+}
+
+.threat-banner strong {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  color: var(--danger);
+}
+
+.register-margin-note {
+  padding: 0.6rem 0.8rem;
+  margin-bottom: 0.7rem;
+  background: #fcfaf1;
+  border: 1.5px dashed rgba(30, 39, 31, 0.45);
+  border-left: 4px solid var(--accent);
+  border-radius: 3px;
+}
+
+.register-margin-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  color: var(--ink-muted);
+  margin-bottom: 0.2rem;
+}
+
+.register-margin-note p {
+  margin: 0 0 0.2rem;
+  font-style: italic;
+  font-size: 0.9rem;
+  line-height: 1.35;
+}
+
+.register-margin-sig {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+/* Inline Town Grocery & Camp Kitchen Drawer */
+.inline-food-drawer {
+  padding: 0.8rem 0.85rem;
+  margin-bottom: 0.85rem;
+  background: var(--paper);
+  border: 2.5px solid var(--ink);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 3px 0 var(--ink);
+  animation: stampIn 0.16s ease-out;
+}
+
+.inline-drawer-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.6rem;
+  margin-bottom: 0.55rem;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+}
+
+.bag-meter-target {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 3px;
+  background: var(--ink);
+  z-index: 3;
+}
+
+.camp-kitchen-box {
+  padding-top: 0.65rem;
+  border-top: 1.5px dashed rgba(30, 39, 31, 0.32);
+}
+
+.pantry-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-bottom: 0.5rem;
+}
+
+.pantry-chip {
+  padding: 0.3rem 0.55rem;
+  background: var(--paper-card);
+  border: 1.5px solid var(--ink);
+  border-radius: 3px;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.pantry-chip.active {
+  background: var(--accent);
+  color: #faf6ed;
+}
+
+.combo-roulette-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem;
+  padding: 0.55rem 0.7rem;
+  background: var(--paper-card);
+  border: 2px dashed var(--stamp);
+  border-radius: 3px;
+}
+
+.roulette-reveal-card {
+  padding: 0.6rem 0.75rem;
+  margin-bottom: 0.55rem;
+  background: #fdf4e3;
+  border: 2px solid var(--stamp);
+  border-radius: 3px;
+  animation: stampIn 0.2s ease-out;
+}
+
+/* Depart CTA + Attached Strategy Pill */
+.depart-cluster {
+  margin-bottom: 0.9rem;
+}
+
+.depart-cluster .depart-cta {
+  margin-bottom: 0;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  box-shadow: none;
+}
+
+.resupply-foresight {
+  display: block;
+  margin-top: 0.2rem;
+  padding-top: 0.2rem;
+  border-top: 1px dashed rgba(250, 246, 237, 0.32);
+}
+
+.resupply-foresight.warn {
+  color: #ffe29a;
+  font-weight: 700;
+}
+
+.strategy-attach-bar {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.42rem 0.85rem;
+  background: var(--paper-dark);
+  border: 2.5px solid var(--ink);
+  border-top: none;
+  border-bottom-left-radius: var(--radius-sm);
+  border-bottom-right-radius: var(--radius-sm);
+  box-shadow: 0 3px 0 var(--ink);
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--ink);
+}
+
+.strategy-attach-bar:hover {
+  background: var(--accent-soft);
+}
+
+.strategy-attached {
+  margin-top: 0.45rem;
+}
+
+.confirm-econ-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.25rem;
+}
+
+.confirm-econ-top .confirm-econ-title {
+  margin-bottom: 0;
+}
+
+/* Travel March Human Strip */
+.march-human-strip {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.4rem;
+  margin-bottom: 0.65rem;
+}
+
+.march-human-chip {
+  padding: 0.4rem 0.5rem;
+  background: var(--paper);
+  border: 1.5px solid rgba(30, 39, 31, 0.3);
+  border-radius: 3px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.08rem;
+}
+
+.march-human-chip span {
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--ink-muted);
+}
+
+.march-human-chip strong {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  line-height: 1.2;
+}
+
 /* ---------- Responsive: Mobile, Tablet, Laptop & Big-Screen TV ---------- */
 
 @media (max-width: 820px) {
+  .sticky-real-bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .atlas-wonder-strip {
+    grid-template-columns: 1fr;
+  }
+  .march-human-strip {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
   .dual-topo-grid {
     grid-template-columns: 1fr;
   }
@@ -1542,7 +2392,17 @@ button {
   }
 }
 
-@media (max-width: 520px) {
+@media (max-width: 560px) {
+  .hiker-hero-panel {
+    grid-template-columns: 1fr;
+  }
+  .living-hiker-frame {
+    max-width: 170px;
+    margin: 0 auto;
+  }
+  .march-human-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .page-wrap,
   .spartan-wrap {
     padding: 0.65rem 0.6rem 2.2rem;

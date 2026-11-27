@@ -206,6 +206,26 @@ export interface LogEntry {
   kind: 'milestone' | 'event' | 'town' | 'warning' | 'register' | 'microgame';
 }
 
+export interface TramilyMember {
+  id: string;
+  name: string;
+  trailName: string;
+  vibe: string;
+  waypointIndex: number;
+  bond: number; // -2..3
+  status: 'hiking' | 'dropped' | 'finished';
+  met: boolean;
+}
+
+export interface LoomingThreat {
+  id: string;
+  kind: 'wildfire' | 'storm' | 'snow' | 'heatwave' | 'river-surge' | 'injury';
+  title: string;
+  detail: string;
+  targetWaypointIndex: number;
+  severity: 'watch' | 'warning';
+}
+
 export interface RunState {
   id: string;
   trailId: TrailId;
@@ -242,6 +262,19 @@ export interface RunState {
   microGamesWon: number;
   eventsSeen: string[];
   discoveredLandmarks: string[];
+  /** Recurring fellow thru-hikers traveling the same trail bubble */
+  tramily?: TramilyMember[];
+  /** Multi-leg foreshadowed threat building ahead on the route */
+  activeThreat?: LoomingThreat | null;
+  /** Handwritten note left by a Tramily member in the shelter register at the current stop */
+  registerNote?: {
+    author: string;
+    text: string;
+  } | null;
+  /** Memory tags from past choices that echo later on trail */
+  choicesMemory?: string[];
+  /** Total positive vertical feet climbed so far (for Everest scale wonder) */
+  cumulativeElevGainFt?: number;
   /** Currently active dilemma/event waiting for player choice */
   activeEvent: TrailEvent | null;
   /** Outcome banner from the most recent choice or leg */

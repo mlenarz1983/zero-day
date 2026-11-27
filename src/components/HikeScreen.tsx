@@ -1,10 +1,18 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ARCHETYPES, GEAR_ITEMS } from '../data/archetypes';
 import { getFoodName, MAX_FOOD_DAYS, type FoodItemId } from '../data/food';
 import {
+  describeBody,
+  describeGear,
+  describeMorale,
+  describePack,
+  getHikerAct,
+  getHikerMonologue,
+} from '../data/story';
+import {
   acceptTrailName,
   advanceLeg,
-  formatCoords,
+  estimateNextStretch,
   formatDayOfYear,
   formatMoney,
   performTownAction,
@@ -16,11 +24,12 @@ import {
   type TownActionKind,
 } from '../engine/simulation';
 import { hapticStamp, hapticTap } from '../engine/haptics';
-import { TopoHeader } from './TopoHeader';
+import { LivingHiker } from './LivingHiker';
+import { TrailMap } from './TrailMap';
 import { TrailVignette } from './TrailVignette';
 import { TravelAnimation } from './TravelAnimation';
 import { FieldNoteModal } from './FieldNoteModal';
-import { FoodBagModal } from './FoodBagModal';
+import { FoodBagDrawer } from './FoodBagModal';
 import { MicroGameModal } from './MicroGameModal';
 import type { CampMode, PaceMode, RationMode, RunState, TrailConfig, Waypoint } from '../types/game';
 
@@ -40,30 +49,33 @@ interface ActiveMarch {
 }
 
 interface StatFlash {
-  body?: number;
-  morale?: number;
   food?: number;
-  water?: number;
-  gear?: number;
   cash?: number;
-  special?: number;
+  day?: number;
   key: number;
 }
 
+type PendingConfirm = 'zero-day' | 'repair-gear' | 'cure-body' | 'camp-rest' | null;
+
 /**
- * Spartan, unmistakable active hike screen:
- *  - Stark top ledger with live flashing delta pills whenever any stat changes
- *  - Clearly framed Action Zone ("YOUR ACTIONS · COMMITTED IMMEDIATELY · NO UNDO")
- *  - Instant rubber-stamp action receipt directly inside the Action Zone
- *  - Real 5-day Food Bag & Camp Kitchen + snappy 6.5s animated travel between stops
+ * Visual-First, Story-Driven Hike Screen:
+ *  - Sticky Real-Numbers Bar: Funds, Dry Bag Food (0–5d), Day & Season Window, Progress — with live ghost previews
+ *  - Always-Visible Regional Map Strip + 1-Tap Full-Trail Continental Atlas
+ *  - Living Woodcut Hiker Hero Panel (pack bulk, posture fatigue, facial expression, inner monologue, human tells)
+ *  - Organic Continuity Weave: Tramily Shelter Register margin notes & Looming Threat banner
+ *  - Inline Town Grocery Basket & Culinary Roulette Camp Kitchen directly below the sticky bar
+ *  - 2-step Before→After Confirm/Cancel on Town Services & Camp Rest (zero "no undo" disclaimers)
+ *  - 1-tap Oregon Trail suspense on trail encounters (no stat-spoiling previews)
  */
 export function HikeScreen({ trail, run, onUpdateRun, onOpenSaves, onExitToTitle }: Props) {
   const [march, setMarch] = useState<ActiveMarch | null>(null);
+  const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm>(null);
+  const [showFoodDrawer, setShowFoodDrawer] = useState(false);
+  const [cartPreview, setCartPreview] = useState<{ cost: number; foodDays: number } | null>(null);
   const [showStrategy, setShowStrategy] = useState(false);
-  const [showMapModal, setShowMapModal] = useState(false);
+  const [showAtlas, setShowAtlas] = useState(false);
   const [showLogModal, setShowLogModal] = useState(false);
   const [showKitModal, setShowKitModal] = useState(false);
-  const [showFoodModal, setShowFoodModal] = useState(false);
   const [inspectedWp, setInspectedWp] = useState<Waypoint | null>(null);
   const [customTrailName, setCustomTrailName] = useState('');
   const [actionReceipt, setActionReceipt] = useState<{ text: string; key: number } | null>(null);
@@ -75,7 +87,8 @@ export function HikeScreen({ trail, run, onUpdateRun, onOpenSaves, onExitToTitle
   const nextWp = trail.waypoints[run.waypointIndex + 1];
   const arch = ARCHETYPES.find((a) => a.id === run.archetypeId) ?? ARCHETYPES[0];
   const daysLeft = Math.max(0, trail.seasonDeadlineDay - run.dayOfYear);
-  const pctDone = Math.round((wp.distance / trail.totalDistance) * 100);
+  const progressRatio = run.waypointIndex / Math.max(1, trail.waypoints.length - 1);
+  const act = getHikerAct(progressRatio);
   const pantry = (run.pantry ?? []) as FoodItemId[];
   const alreadyRestedHere = run.lastRestedWaypointIndex === run.waypointIndex;
 
@@ -83,19 +96,96 @@ export function HikeScreen({ trail, run, onUpdateRun, onOpenSaves, onExitToTitle
   const repairCost = scaleCurrency(85, trail);
   const clinicCost = scaleCurrency(45, trail);
 
+  const forecast = useMemo(() => estimateNextStretch(run, trail), [run, trail]);
+
+  // Compute live ghost-preview state when a Town Service, Camp Rest, or Grocery Cart is active
+  const preview = useMemo(() => {
+    if (cartPreview && (cartPreview.cost > 0 || cartPreview.foodDays > 0)) {
+      return {
+        cash: run.cash - cartPreview.cost,
+        foodDays: Math.min(MAX_FOOD_DAYS, Math.round((run.foodDays + cartPreview.foodDays) * 10) / 10),
+        day: run.day,
+        body: run.body,
+        morale: run.morale,
+        gear: run.gear,
+        conditions: run.conditions,
+        label: 'Basket preview',
+      };
+    }
+    if (pendingConfirm === 'zero-day') {
+      return {
+        cash: run.cash - zeroCost,
+        foodDays: run.foodDays,
+        day: run.day + 1,
+        body: Math.min(100, run.body + 22),
+        morale: Math.min(100, run.morale + 20),
+        gear: run.gear,
+        conditions: [],
+        label: `Zero Day in ${wp.name}`,
+      };
+    }
+    if (pendingConfirm === 'repair-gear') {
+      return {
+        cash: run.cash - repairCost,
+        foodDays: run.foodDays,
+        day: run.day,
+        body: run.body,
+        morale: Math.min(100, run.morale + 6),
+        gear: Math.min(100, run.gear + 35),
+        conditions: run.conditions,
+        label: 'Outfitter Shoes & Gear',
+      };
+    }
+    if (pendingConfirm === 'cure-body') {
+      return {
+        cash: run.cash - clinicCost,
+        foodDays: run.foodDays,
+        day: run.day,
+        body: Math.min(100, run.body + 18),
+        morale: run.morale,
+        gear: run.gear,
+        conditions: run.conditions.slice(1),
+        label: 'Town Clinic Visit',
+      };
+    }
+    if (pendingConfirm === 'camp-rest') {
+      return {
+        cash: run.cash,
+        foodDays: Math.max(0, Math.round((run.foodDays - 0.7) * 10) / 10),
+        day: run.day + 1,
+        body: Math.min(100, run.body + 14),
+        morale: Math.min(100, run.morale + 10),
+        gear: run.gear,
+        conditions: run.conditions,
+        label: 'Camp Early & Rest',
+      };
+    }
+    return null;
+  }, [cartPreview, clinicCost, pendingConfirm, repairCost, run, wp.name, zeroCost]);
+
+  // Human status tells (current vs preview)
+  const currBodyState = describeBody(run.body, run.conditions);
+  const currMoraleState = describeMorale(run.morale);
+  const currPackState = describePack(run.foodDays);
+  const currGearState = describeGear(run.gear);
+
+  const prevBodyState = preview ? describeBody(preview.body, preview.conditions) : null;
+  const prevMoraleState = preview ? describeMorale(preview.morale) : null;
+  const prevPackState = preview ? describePack(preview.foodDays) : null;
+  const prevGearState = preview ? describeGear(preview.gear) : null;
+
+  const monologue = useMemo(() => getHikerMonologue(run, trail, wp), [run, trail, wp]);
+
   const commitRunWithFeedback = useCallback(
     (next: RunState, receiptMsg?: string) => {
       const flash: StatFlash = {
-        body: next.body - run.body,
-        morale: next.morale - run.morale,
         food: Math.round((next.foodDays - run.foodDays) * 10) / 10,
-        water: next.water - run.water,
-        gear: next.gear - run.gear,
         cash: next.cash - run.cash,
-        special: next.specialGauge - run.specialGauge,
+        day: next.day - run.day,
         key: Date.now(),
       };
       setStatFlash(flash);
+      setPendingConfirm(null);
       if (receiptMsg) {
         setActionReceipt({ text: receiptMsg, key: Date.now() });
       }
@@ -109,6 +199,9 @@ export function HikeScreen({ trail, run, onUpdateRun, onOpenSaves, onExitToTitle
   const handleStartMarch = useCallback(() => {
     if (!nextWp || march) return;
     hapticTap();
+    setPendingConfirm(null);
+    setShowFoodDrawer(false);
+    setCartPreview(null);
     setShowStrategy(false);
     setActionReceipt(null);
     const nextRun = advanceLeg(run);
@@ -128,27 +221,27 @@ export function HikeScreen({ trail, run, onUpdateRun, onOpenSaves, onExitToTitle
     });
   }, [onUpdateRun]);
 
-  const handleTown = useCallback(
+  const executeTown = useCallback(
     (action: TownActionKind) => {
       hapticStamp();
       const next = performTownAction(run, action);
       if (next === run) return;
-      const summary = next.lastOutcome
-        ? `✓ COMMITTED: ${next.lastOutcome.title} (${next.lastOutcome.deltas.join(' · ')})`
-        : '✓ ACTION COMMITTED';
-      commitRunWithFeedback(next, summary);
+      const receipt =
+        action === 'zero-day'
+          ? `Zero Day in ${wp.name} · -${formatMoney(zeroCost, trail)} · Day ${next.day}`
+          : action === 'repair-gear'
+            ? `Fresh Outfitter Shoes & Kit · -${formatMoney(repairCost, trail)}`
+            : `Treated at Clinic · -${formatMoney(clinicCost, trail)}`;
+      commitRunWithFeedback(next, receipt);
     },
-    [commitRunWithFeedback, run]
+    [clinicCost, commitRunWithFeedback, repairCost, run, trail, wp.name, zeroCost]
   );
 
-  const handleRestAtCamp = useCallback(() => {
+  const executeCampRest = useCallback(() => {
     hapticStamp();
     const next = restAtCamp(run);
     if (next === run) return;
-    const summary = next.lastOutcome
-      ? `✓ COMMITTED: ${next.lastOutcome.title} (${next.lastOutcome.deltas.join(' · ')})`
-      : '✓ RESTED AT CAMP';
-    commitRunWithFeedback(next, summary);
+    commitRunWithFeedback(next, `Rested in camp · -0.7d Food · Day ${next.day}`);
   }, [commitRunWithFeedback, run]);
 
   // Number key shortcuts (1-3) for Event dilemmas
@@ -156,10 +249,9 @@ export function HikeScreen({ trail, run, onUpdateRun, onOpenSaves, onExitToTitle
     if (
       march ||
       run.pendingMicroGame ||
-      showMapModal ||
+      showAtlas ||
       showLogModal ||
       showKitModal ||
-      showFoodModal ||
       inspectedWp
     ) {
       return;
@@ -174,28 +266,14 @@ export function HikeScreen({ trail, run, onUpdateRun, onOpenSaves, onExitToTitle
             e.preventDefault();
             hapticTap();
             const next = resolveEventChoice(run, c);
-            commitRunWithFeedback(
-              next,
-              next.lastOutcome
-                ? `✓ CHOSE: ${next.lastOutcome.title} (${next.lastOutcome.deltas.join(' · ')})`
-                : undefined
-            );
+            commitRunWithFeedback(next, next.lastOutcome?.title);
           }
         }
       }
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [
-    commitRunWithFeedback,
-    inspectedWp,
-    march,
-    run,
-    showFoodModal,
-    showKitModal,
-    showLogModal,
-    showMapModal,
-  ]);
+  }, [commitRunWithFeedback, inspectedWp, march, run, showAtlas, showKitModal, showLogModal]);
 
   const setPace = (pace: PaceMode) => {
     hapticTap();
@@ -222,20 +300,20 @@ export function HikeScreen({ trail, run, onUpdateRun, onOpenSaves, onExitToTitle
     );
   }
 
+  const displayedFood = preview ? preview.foodDays : run.foodDays;
+  const foodBarPct = Math.min(100, (run.foodDays / MAX_FOOD_DAYS) * 100);
+  const previewFoodPct = Math.min(100, (displayedFood / MAX_FOOD_DAYS) * 100);
+  const dayPreviewDiff = preview ? preview.day - run.day : 0;
+  const cashPreviewDiff = preview ? preview.cash - run.cash : 0;
+
   return (
     <main className="spartan-wrap">
-      {/* 1. Spartan Top Bar */}
+      {/* 1. Compact Header Nav */}
       <header className="spartan-topbar">
         <div className="spartan-topbar-title">
           <strong>{trail.shortCode}</strong>
           <span className="spartan-dot">·</span>
-          <span>
-            Day {run.day} ({formatDayOfYear(run.dayOfYear)})
-          </span>
-          <span className="spartan-dot">·</span>
-          <span>
-            {wp.distance.toLocaleString()}/{trail.totalDistance.toLocaleString()} {trail.distanceUnit}
-          </span>
+          <span>{act.label}</span>
           {run.trailName && (
             <>
               <span className="spartan-dot">·</span>
@@ -249,20 +327,10 @@ export function HikeScreen({ trail, run, onUpdateRun, onOpenSaves, onExitToTitle
             className="topo-topbar-btn"
             onClick={() => {
               hapticTap();
-              setShowMapModal(true);
+              setShowAtlas(true);
             }}
           >
-            Topo Map
-          </button>
-          <button
-            type="button"
-            className="topo-topbar-btn"
-            onClick={() => {
-              hapticTap();
-              setShowFoodModal(true);
-            }}
-          >
-            Food Bag ({pantry.length})
+            Atlas
           </button>
           <button
             type="button"
@@ -272,7 +340,7 @@ export function HikeScreen({ trail, run, onUpdateRun, onOpenSaves, onExitToTitle
               setShowLogModal(true);
             }}
           >
-            Log
+            Journal
           </button>
           <button
             type="button"
@@ -292,7 +360,7 @@ export function HikeScreen({ trail, run, onUpdateRun, onOpenSaves, onExitToTitle
               onOpenSaves();
             }}
           >
-            Pause
+            Saves
           </button>
           <button
             type="button"
@@ -307,148 +375,177 @@ export function HikeScreen({ trail, run, onUpdateRun, onOpenSaves, onExitToTitle
         </div>
       </header>
 
-      {/* 2. Slim Real-Time Trail Progress & GPS Ribbon */}
-      <button
-        type="button"
-        className="spartan-progress-strip"
-        onClick={() => {
-          hapticTap();
-          setShowMapModal(true);
-        }}
-        title="Open full elevation profile & GPS route map"
-      >
-        <div className="spartan-progress-meta">
-          <span>
-            Stop {run.waypointIndex + 1}/{trail.waypoints.length}: <strong>{wp.name}</strong> ({pctDone}%)
-          </span>
-          <span>
-            {wp.elevationFt.toLocaleString()} ft · {formatCoords(wp.lat, wp.lon)} ·{' '}
-            <span style={{ color: daysLeft <= 18 ? 'var(--warn)' : 'inherit' }}>
-              {daysLeft}d left
-            </span>
-          </span>
-        </div>
-        <div className="spartan-progress-track">
-          <div className="spartan-progress-fill" style={{ width: `${pctDone}%` }} />
-        </div>
-      </button>
-
-      {/* 3. Stark Single-Row Stat Ledger with Live Delta Flashes */}
+      {/* 2. STICKY REAL-NUMBERS BAR (Funds, Dry Bag Food, Day & Season Window — with live ghost preview) */}
       {!march && (
-        <section className="spartan-ledger" aria-label="Hiker vital stats">
-          <div className={`ledger-cell ${run.body <= 28 ? 'danger' : ''} ${statFlash?.body ? 'flashing' : ''}`}>
-            <span>BODY</span>
-            <strong>{run.body}%</strong>
-            {renderFlashBadge(statFlash?.body)}
-          </div>
-          <div className={`ledger-cell ${run.morale <= 28 ? 'danger' : ''} ${statFlash?.morale ? 'flashing' : ''}`}>
-            <span>MORALE</span>
-            <strong>{run.morale}%</strong>
-            {renderFlashBadge(statFlash?.morale)}
-          </div>
-          <div className={`ledger-cell ${run.foodDays <= 1.2 ? 'danger' : ''} ${statFlash?.food ? 'flashing' : ''}`}>
-            <span>FOOD (5d MAX)</span>
-            <strong>
-              {run.foodDays.toFixed(1)}/{MAX_FOOD_DAYS.toFixed(0)}d
+        <section className="sticky-real-bar" aria-label="Expedition budget and calendar">
+          <div className={`real-cell ${run.cash <= scaleCurrency(90, trail) ? 'danger' : ''} ${cashPreviewDiff !== 0 ? 'ghosting' : ''}`}>
+            <span className="real-cell-label">FUNDS</span>
+            <strong className="real-cell-val">
+              {formatMoney(run.cash, trail)}
+              {cashPreviewDiff !== 0 && preview && (
+                <em className="ghost-arrow"> → {formatMoney(preview.cash, trail)}</em>
+              )}
             </strong>
-            {renderFlashBadge(statFlash?.food, 'd')}
-          </div>
-          <div className={`ledger-cell ${run.water <= 28 ? 'danger' : ''} ${statFlash?.water ? 'flashing' : ''}`}>
-            <span>WATER</span>
-            <strong>{run.water}%</strong>
-            {renderFlashBadge(statFlash?.water, '%')}
-          </div>
-          <div className={`ledger-cell ${run.gear <= 28 ? 'danger' : ''} ${statFlash?.gear ? 'flashing' : ''}`}>
-            <span>SHOES</span>
-            <strong>{run.gear}%</strong>
-            {renderFlashBadge(statFlash?.gear, '%')}
-          </div>
-          <div className={`ledger-cell ${statFlash?.cash ? 'flashing' : ''}`}>
-            <span>FUNDS</span>
-            <strong>{formatMoney(run.cash, trail)}</strong>
             {renderFlashBadge(statFlash?.cash, '', true)}
           </div>
-          <div className={`ledger-cell ${statFlash?.special ? 'flashing' : ''}`} title={trail.signatureGauge.description}>
-            <span>{trail.signatureGauge.shortLabel}</span>
-            <strong>
-              {run.specialGauge}
-              {trail.signatureGauge.unit}
+
+          <button
+            type="button"
+            className={`real-cell real-cell-btn ${run.foodDays <= 1.2 ? 'danger' : ''} ${preview && preview.foodDays !== run.foodDays ? 'ghosting' : ''} ${showFoodDrawer ? 'active-cell' : ''}`}
+            onClick={() => {
+              if (run.activeEvent) return;
+              hapticTap();
+              setPendingConfirm(null);
+              setShowFoodDrawer((v) => !v);
+            }}
+            title="Toggle Dry Bag & Town Grocery"
+          >
+            <span className="real-cell-label">
+              DRY BAG {showFoodDrawer ? '▴' : '▾'}
+            </span>
+            <strong className="real-cell-val">
+              {run.foodDays.toFixed(1)}
+              {preview && Math.abs(preview.foodDays - run.foodDays) >= 0.05 && (
+                <em className="ghost-arrow"> → {preview.foodDays.toFixed(1)}</em>
+              )}
+              /{MAX_FOOD_DAYS.toFixed(0)}d
             </strong>
-            {renderFlashBadge(statFlash?.special)}
+            <div className="mini-meter-track">
+              <div className="mini-meter-fill" style={{ width: `${Math.min(foodBarPct, previewFoodPct)}%` }} />
+              {preview && preview.foodDays > run.foodDays && (
+                <div
+                  className="mini-meter-ghost-add"
+                  style={{
+                    left: `${foodBarPct}%`,
+                    width: `${Math.max(0, previewFoodPct - foodBarPct)}%`,
+                  }}
+                />
+              )}
+              {preview && preview.foodDays < run.foodDays && (
+                <div
+                  className="mini-meter-ghost-sub"
+                  style={{
+                    left: `${previewFoodPct}%`,
+                    width: `${Math.max(0, foodBarPct - previewFoodPct)}%`,
+                  }}
+                />
+              )}
+            </div>
+            {renderFlashBadge(statFlash?.food, 'd')}
+          </button>
+
+          <div className={`real-cell ${daysLeft <= 18 ? 'danger' : ''} ${dayPreviewDiff !== 0 ? 'ghosting' : ''}`}>
+            <span className="real-cell-label">CALENDAR</span>
+            <strong className="real-cell-val">
+              Day {run.day}
+              {dayPreviewDiff > 0 && preview && (
+                <em className="ghost-arrow"> → {preview.day}</em>
+              )}
+              <small className="real-cell-sub">
+                {' '}· {formatDayOfYear(run.dayOfYear)} ({daysLeft}d left)
+              </small>
+            </strong>
+            {renderFlashBadge(statFlash?.day, 'd')}
+          </div>
+
+          <div className="real-cell">
+            <span className="real-cell-label">MILEAGE</span>
+            <strong className="real-cell-val">
+              {wp.distance.toLocaleString()}/{trail.totalDistance.toLocaleString()} {trail.distanceUnit}
+              <small className="real-cell-sub"> · {wp.elevationFt.toLocaleString()} ft</small>
+            </strong>
           </div>
         </section>
       )}
 
-      {/* Active Ailment Alert */}
-      {!march && run.conditions.length > 0 && (
-        <div className="spartan-alert" role="status">
-          <strong>ACTIVE AILMENT:</strong> {run.conditions.join(' · ')} — Visit a town clinic or take a Zero Day.
-        </div>
+      {/* 3. Always-Visible Illustrated Regional Map Strip (1-tap expands Full-Trail Atlas) */}
+      {!march && (
+        <TrailMap
+          trail={trail}
+          run={run}
+          mode="strip"
+          onExpandAtlas={() => {
+            hapticTap();
+            setShowAtlas(true);
+          }}
+        />
       )}
 
-      {/* Organic Trail Name Ceremony */}
-      {!march && run.trailNameCandidate && (
-        <section className="trail-name-offer" aria-label="Trail name bestowed">
-          <div className="section-label" style={{ marginBottom: '0.3rem' }}>
-            Trail Name Bestowed
+      {/* Organic / Earned Trail Name Proposal Banner */}
+      {!march && !run.trailName && run.trailNameCandidate && (
+        <div className="trail-name-banner" role="region" aria-label="Trail Name Proposal">
+          <div style={{ flex: 1, minWidth: '220px' }}>
+            <span className="stamp-tag stamp-accent">TRAIL NAME OFFERED</span>
+            <h3 style={{ margin: '0.3rem 0 0.2rem', fontSize: '1.12rem' }}>
+              The hikers at camp want to call you &ldquo;{run.trailNameCandidate.name}&rdquo;
+            </h3>
+            <p className="field-note-text" style={{ margin: 0 }}>
+              {run.trailNameCandidate.reason}
+            </p>
           </div>
-          <p style={{ margin: '0 0 0.55rem', fontSize: '0.96rem' }}>
-            Camp is calling you <strong>&ldquo;{run.trailNameCandidate.name}&rdquo;</strong> —{' '}
-            <em>{run.trailNameCandidate.reason}</em>
-          </p>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem', alignItems: 'center' }}>
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              onClick={() => {
-                hapticStamp();
-                commitRunWithFeedback(
-                  acceptTrailName(run),
-                  `✓ TRAIL NAME ACCEPTED: "${run.trailNameCandidate!.name}" (+6 Morale)`
-                );
-              }}
-            >
-              Accept &ldquo;{run.trailNameCandidate.name}&rdquo; (+6 Morale)
-            </button>
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() => {
-                hapticTap();
-                onUpdateRun(vetoTrailName(run));
-              }}
-            >
-              Veto (Wait for Another)
-            </button>
-            <input
-              type="text"
-              className="seed-input"
-              style={{ width: '155px', textTransform: 'none', letterSpacing: 0, textAlign: 'left' }}
-              placeholder="Custom name..."
-              value={customTrailName}
-              maxLength={22}
-              onChange={(e) => setCustomTrailName(e.target.value)}
-            />
-            {customTrailName.trim() && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', minWidth: '220px' }}>
+            <div style={{ display: 'flex', gap: '0.45rem' }}>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => {
+                  hapticStamp();
+                  commitRunWithFeedback(
+                    acceptTrailName(run, run.trailNameCandidate!.name),
+                    `Trail Name: "${run.trailNameCandidate!.name}"`
+                  );
+                }}
+              >
+                Accept &ldquo;{run.trailNameCandidate.name}&rdquo;
+              </button>
               <button
                 type="button"
                 className="btn btn-sm"
                 onClick={() => {
-                  hapticStamp();
-                  commitRunWithFeedback(
-                    acceptTrailName(run, customTrailName),
-                    `✓ TRAIL NAME SET: "${customTrailName.trim()}"`
-                  );
+                  hapticTap();
+                  onUpdateRun(vetoTrailName(run));
                 }}
               >
-                Use Custom
+                Veto
               </button>
-            )}
+            </div>
+            <div style={{ display: 'flex', gap: '0.35rem' }}>
+              <input
+                type="text"
+                maxLength={20}
+                value={customTrailName}
+                onChange={(e) => setCustomTrailName(e.target.value)}
+                placeholder="Or enter your own..."
+                aria-label="Custom trail name"
+                style={{
+                  flex: 1,
+                  padding: '0.28rem 0.45rem',
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: '0.78rem',
+                  border: '1.5px solid var(--ink)',
+                  borderRadius: '2px',
+                  background: '#fbf9f4',
+                }}
+              />
+              <button
+                type="button"
+                className="btn btn-sm"
+                disabled={!customTrailName.trim()}
+                onClick={() => {
+                  hapticStamp();
+                  const chosen = customTrailName.trim();
+                  commitRunWithFeedback(acceptTrailName(run, chosen), `Trail Name: "${chosen}"`);
+                  setCustomTrailName('');
+                }}
+              >
+                Claim
+              </button>
+            </div>
           </div>
-        </section>
+        </div>
       )}
 
-      {/* 4. SINGLE FOCAL STAGE: Travel Animation OR Event Dilemma OR Stop Menu */}
+      {/* 4. SINGLE FOCAL STAGE: Travel March OR On-Trail Encounter OR Stop Stage */}
       {march ? (
         <TravelAnimation
           trail={trail}
@@ -476,48 +573,37 @@ export function HikeScreen({ trail, run, onUpdateRun, onOpenSaves, onExitToTitle
             <aside className="lore-aside">{run.activeEvent.loreNote}</aside>
           )}
 
-          {/* Stark Framed Action Zone */}
-          <div className="action-zone">
-            <div className="action-zone-bar">
-              <span>▸ MAKE YOUR DECISION (KEYS 1–{run.activeEvent.choices.length})</span>
-              <span className="action-final-pill">FINAL · NO UNDO</span>
-            </div>
-            <div className="choice-list">
-              {run.activeEvent.choices.map((choice, idx) => {
-                const needsCash = choice.requireCash && run.cash < choice.requireCash;
-                return (
-                  <button
-                    key={choice.id}
-                    type="button"
-                    className="spartan-choice-btn"
-                    disabled={Boolean(needsCash)}
-                    onClick={() => {
-                      hapticTap();
-                      const next = resolveEventChoice(run, choice);
-                      commitRunWithFeedback(
-                        next,
-                        next.lastOutcome
-                          ? `✓ COMMITTED: ${next.lastOutcome.title} (${next.lastOutcome.deltas.join(' · ')})`
-                          : undefined
-                      );
-                    }}
-                  >
-                    <span className="choice-num">{idx + 1}</span>
-                    <span className="choice-copy">
-                      <span className="choice-label">{choice.label}</span>
-                      <span className="choice-sub">
-                        {choice.sublabel || ''}
-                        {needsCash
-                          ? ` · Need ${formatMoney(choice.requireCash!, trail)}`
-                          : choice.requireCash
-                            ? ` · Costs ${formatMoney(choice.requireCash, trail)}`
-                            : ''}
-                      </span>
+          {/* Classic Oregon Trail 1-tap decisive choices (no stat-spoiling previews!) */}
+          <div className="choice-list" style={{ marginTop: '0.85rem' }}>
+            {run.activeEvent.choices.map((choice, idx) => {
+              const needsCash = choice.requireCash && run.cash < choice.requireCash;
+              return (
+                <button
+                  key={choice.id}
+                  type="button"
+                  className="spartan-choice-btn"
+                  disabled={Boolean(needsCash)}
+                  onClick={() => {
+                    hapticTap();
+                    const next = resolveEventChoice(run, choice);
+                    commitRunWithFeedback(next, next.lastOutcome?.title);
+                  }}
+                >
+                  <span className="choice-num">{idx + 1}</span>
+                  <span className="choice-copy">
+                    <span className="choice-label">{choice.label}</span>
+                    {choice.sublabel && <span className="choice-sub">{choice.sublabel}</span>}
+                  </span>
+                  {choice.requireCash && (
+                    <span className="action-cost-tag">
+                      {needsCash
+                        ? `Need ${formatMoney(choice.requireCash, trail)}`
+                        : formatMoney(choice.requireCash, trail)}
                     </span>
-                  </button>
-                );
-              })}
-            </div>
+                  )}
+                </button>
+              );
+            })}
           </div>
         </section>
       ) : (
@@ -525,16 +611,96 @@ export function HikeScreen({ trail, run, onUpdateRun, onOpenSaves, onExitToTitle
           <div className="spartan-card-head">
             <div>
               <span className="stamp-tag">
-                {wp.isResupply ? 'TRAIL TOWN / RESUPPLY' : wp.kind.toUpperCase()} · {wp.region}
+                {wp.isResupply ? 'TRAIL TOWN' : wp.kind.toUpperCase()} · {wp.region}
               </span>
-              <h2 className="spartan-title" style={{ marginTop: '0.3rem' }}>
+              <h2 className="spartan-title" style={{ marginTop: '0.28rem' }}>
                 {wp.name}
               </h2>
             </div>
             <span className="stamp-tag">{run.weather}</span>
           </div>
 
-          <TrailVignette trail={trail} waypoint={wp} weather={run.weather} />
+          {/* VISUAL-FIRST LIVING HIKER HERO PANEL (Replaces % spreadsheets with a real human) */}
+          <div className="hiker-hero-panel">
+            <LivingHiker
+              trail={trail}
+              body={preview ? preview.body : run.body}
+              morale={preview ? preview.morale : run.morale}
+              foodDays={preview ? preview.foodDays : run.foodDays}
+              gear={preview ? preview.gear : run.gear}
+              weather={run.weather}
+              conditions={preview ? preview.conditions : run.conditions}
+              mode="portrait"
+              previewing={Boolean(preview)}
+            />
+            <div className="hiker-hero-copy">
+              <div className="hiker-identity-row">
+                <strong>{run.trailName ? `"${run.trailName}"` : arch.name}</strong>
+                {preview && <span className="preview-pill">Preview: {preview.label}</span>}
+              </div>
+
+              <p className="hiker-monologue">&ldquo;{monologue}&rdquo;</p>
+
+              <div className="human-tells-grid">
+                <div className="human-tell">
+                  <span>BODY</span>
+                  <strong className={`tone-${(prevBodyState ?? currBodyState).tone}`}>
+                    {currBodyState.label}
+                    {prevBodyState && prevBodyState.label !== currBodyState.label && (
+                      <em> → {prevBodyState.label}</em>
+                    )}
+                  </strong>
+                </div>
+                <div className="human-tell">
+                  <span>MIND</span>
+                  <strong className={`tone-${(prevMoraleState ?? currMoraleState).tone}`}>
+                    {currMoraleState.label}
+                    {prevMoraleState && prevMoraleState.label !== currMoraleState.label && (
+                      <em> → {prevMoraleState.label}</em>
+                    )}
+                  </strong>
+                </div>
+                <div className="human-tell">
+                  <span>PACK</span>
+                  <strong className={`tone-${(prevPackState ?? currPackState).tone}`}>
+                    {currPackState.label}
+                    {prevPackState && prevPackState.label !== currPackState.label && (
+                      <em> → {prevPackState.label}</em>
+                    )}
+                  </strong>
+                </div>
+                <div className="human-tell">
+                  <span>SHOES &amp; KIT</span>
+                  <strong className={`tone-${(prevGearState ?? currGearState).tone}`}>
+                    {currGearState.label}
+                    {prevGearState && prevGearState.label !== currGearState.label && (
+                      <em> → {prevGearState.label}</em>
+                    )}
+                  </strong>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Looming Multi-Leg Threat Warning Strip */}
+          {run.activeThreat && (
+            <div className={`threat-banner ${run.activeThreat.severity}`}>
+              <strong>
+                ▲ {run.activeThreat.severity === 'warning' ? 'IMMINENT' : 'AHEAD ON TRAIL'}:{' '}
+                {run.activeThreat.title}
+              </strong>
+              <span>{run.activeThreat.detail}</span>
+            </div>
+          )}
+
+          {/* Handwritten Tramily Shelter Register Margin Note */}
+          {run.registerNote && (
+            <aside className="register-margin-note" aria-label="Shelter register margin note">
+              <div className="register-margin-eyebrow">PENCILED IN THE SHELTER REGISTER</div>
+              <p>&ldquo;{run.registerNote.text}&rdquo;</p>
+              <span className="register-margin-sig">— {run.registerNote.author}</span>
+            </aside>
+          )}
 
           {/* Latest concise dispatch note */}
           {run.lastOutcome && (
@@ -542,201 +708,79 @@ export function HikeScreen({ trail, run, onUpdateRun, onOpenSaves, onExitToTitle
               <p className="outcome-text" style={{ margin: 0 }}>
                 <strong>{run.lastOutcome.title}:</strong> {run.lastOutcome.text}
               </p>
-              {run.lastOutcome.deltas.length > 0 && (
-                <div className="delta-row">
-                  {run.lastOutcome.deltas.map((d, i) => (
-                    <span key={`${d}-${i}`} className="stamp-tag">
-                      {d}
-                    </span>
-                  ))}
-                </div>
-              )}
             </div>
           )}
 
-          {/* STARK, UNMISTAKABLE ACTION SECTION */}
-          <div className="action-zone">
-            <div className="action-zone-bar">
-              <span>▸ YOUR ACTIONS AT {wp.name.toUpperCase()}</span>
-              <span className="action-final-pill">COMMITTED IMMEDIATELY · NO UNDO</span>
+          {/* Receipt toast when player just completed a service */}
+          {actionReceipt && (
+            <div className="committed-toast" key={actionReceipt.key} role="status" aria-live="polite">
+              ✓ {actionReceipt.text}
             </div>
+          )}
 
-            {/* Instant Rubber-Stamp Receipt directly inside the Action Zone */}
-            {actionReceipt && (
-              <div className="committed-toast" key={actionReceipt.key} role="status" aria-live="polite">
-                {actionReceipt.text}
-              </div>
-            )}
+          {/* INLINE TOWN GROCERY & CAMP KITCHEN DRAWER (Lives directly under sticky bar!) */}
+          {showFoodDrawer && (
+            <FoodBagDrawer
+              trail={trail}
+              run={run}
+              isTown={Boolean(wp.isResupply)}
+              forecast={forecast}
+              onPreviewCart={setCartPreview}
+              onUpdateRun={(next, receipt) => commitRunWithFeedback(next, receipt)}
+              onClose={() => {
+                setCartPreview(null);
+                setShowFoodDrawer(false);
+              }}
+            />
+          )}
 
-            <div className="choice-list">
-              {/* Option 1: Always Hike On */}
-              {nextWp && (
-                <button
-                  type="button"
-                  className="spartan-choice-btn primary"
-                  onClick={handleStartMarch}
-                >
-                  <span className="choice-num">1</span>
-                  <span className="choice-copy">
-                    <span className="choice-label">
-                      Hike On → {nextWp.name}
-                    </span>
-                    <span className="choice-sub">
-                      {nextWp.distance - wp.distance} {trail.distanceUnit} ·{' '}
-                      {nextWp.elevationFt >= wp.elevationFt ? '▲ +' : '▼ '}
-                      {Math.abs(nextWp.elevationFt - wp.elevationFt).toLocaleString()} ft · Pace:{' '}
-                      {run.pace} · Rations: {run.rations}
-                    </span>
-                  </span>
-                  <span className="action-cost-tag">DEPART →</span>
-                </button>
-              )}
-
-              {/* Option 2: Real Food Bag / Town Grocery Resupply & Disgusting Combos */}
+          {/* TIER 1: PRIMARY DEPARTURE + ATTACHED COLLAPSIBLE STRATEGY PILL */}
+          {nextWp && forecast && (
+            <div className="depart-cluster">
               <button
                 type="button"
-                className="spartan-choice-btn"
-                onClick={() => {
-                  hapticTap();
-                  setShowFoodModal(true);
-                }}
+                className="depart-cta"
+                onClick={handleStartMarch}
               >
-                <span className="choice-num">2</span>
-                <span className="choice-copy">
-                  <span className="choice-label">
-                    {wp.isResupply
-                      ? 'Town Grocery & Food Bag (Stock Staples / Cook Combos)'
-                      : 'Open Food Bag & Cook a Camp Combo'}
-                  </span>
-                  <span className="choice-sub">
-                    Bag: {run.foodDays.toFixed(1)}/{MAX_FOOD_DAYS.toFixed(0)}d ·{' '}
-                    {pantry.length > 0
-                      ? pantry
-                          .slice(0, 4)
-                          .map((id) => getFoodName(id, trail.id))
-                          .join(', ')
-                      : 'Empty crumbs'}
-                  </span>
-                </span>
-                <span className="action-cost-tag">
-                  {wp.isResupply ? 'SHOP / COOK' : 'COOK'}
-                </span>
+                <div className="depart-cta-copy">
+                  <span className="depart-cta-eyebrow">CONTINUE HIKE</span>
+                  <strong>Hike On → {nextWp.name}</strong>
+                  <small>
+                    {forecast.legDist} {trail.distanceUnit} ·{' '}
+                    {forecast.elevDiff >= 0 ? '▲ +' : '▼ '}
+                    {Math.abs(forecast.elevDiff).toLocaleString()} ft · ~{forecast.estDays}d · ~{forecast.estFoodBurn.toFixed(1)}d food
+                    {forecast.estCampCost > 0 ? ` · -${formatMoney(forecast.estCampCost, trail)} bunk` : ''}
+                  </small>
+                  {forecast.nextResupplyWp && (
+                    <small className={`resupply-foresight ${forecast.lowFoodWarning ? 'warn' : ''}`}>
+                      {forecast.lowFoodWarning ? '⚠ Low food for ' : 'Next town: '}
+                      <strong>{forecast.nextResupplyWp.name}</strong> ({forecast.distToResupply}{' '}
+                      {trail.distanceUnit} · ~{forecast.estDaysToResupply}d · needs ~
+                      {forecast.estFoodToResupply.toFixed(1)}d food)
+                    </small>
+                  )}
+                </div>
+                <span className="depart-arrow">→</span>
               </button>
 
-              {/* Town Choices vs. Wilderness Camp Rest */}
-              {wp.isResupply ? (
-                <>
-                  <button
-                    type="button"
-                    className="spartan-choice-btn"
-                    disabled={run.cash < zeroCost}
-                    onClick={() => handleTown('zero-day')}
-                  >
-                    <span className="choice-num">3</span>
-                    <span className="choice-copy">
-                      <span className="choice-label">
-                        Take a Zero Day (+22 Body, +20 Morale, Laundry &amp; Shower)
-                      </span>
-                      <span className="choice-sub">
-                        {alreadyRestedHere
-                          ? '✓ Already took a Zero here (can take a Double Zero)'
-                          : '+1 Day · Cures active ailments · Irreversible'}
-                      </span>
-                    </span>
-                    <span className="action-cost-tag">
-                      -{formatMoney(zeroCost, trail)} · +1d
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    className="spartan-choice-btn"
-                    disabled={run.cash < repairCost || run.gear >= 98}
-                    onClick={() => handleTown('repair-gear')}
-                  >
-                    <span className="choice-num">4</span>
-                    <span className="choice-copy">
-                      <span className="choice-label">
-                        Outfitter: Fresh Shoes &amp; Gear Tune-Up (+35% Shoes)
-                      </span>
-                      <span className="choice-sub">
-                        {run.gear >= 98 ? '✓ Shoes & gear already at peak condition' : `Currently ${run.gear}% · Irreversible`}
-                      </span>
-                    </span>
-                    <span className="action-cost-tag">
-                      {run.gear >= 98 ? 'MAX' : `-${formatMoney(repairCost, trail)}`}
-                    </span>
-                  </button>
-
-                  {run.conditions.length > 0 && (
-                    <button
-                      type="button"
-                      className="spartan-choice-btn"
-                      disabled={run.cash < clinicCost}
-                      onClick={() => handleTown('cure-body')}
-                    >
-                      <span className="choice-num">!</span>
-                      <span className="choice-copy">
-                        <span className="choice-label">
-                          Clinic &amp; Foot Care (Cure {run.conditions[0]}, +18 Body)
-                        </span>
-                        <span className="choice-sub">Irreversible town visit</span>
-                      </span>
-                      <span className="action-cost-tag">
-                        -{formatMoney(clinicCost, trail)}
-                      </span>
-                    </button>
-                  )}
-                </>
-              ) : (
-                <button
-                  type="button"
-                  className="spartan-choice-btn"
-                  disabled={run.foodDays < 0.7 || alreadyRestedHere}
-                  onClick={handleRestAtCamp}
-                >
-                  <span className="choice-num">3</span>
-                  <span className="choice-copy">
-                    <span className="choice-label">
-                      {alreadyRestedHere
-                        ? '✓ Rested at This Camp'
-                        : 'Camp Early & Rest (+14 Body, +10 Morale, Tape Feet)'}
-                    </span>
-                    <span className="choice-sub">
-                      {alreadyRestedHere
-                        ? 'Already rested here — time to hike on.'
-                        : 'Free · +1 Day · Uses 0.7d food · Irreversible'}
-                    </span>
-                  </span>
-                  <span className="action-cost-tag">
-                    {alreadyRestedHere ? 'DONE' : '-0.7d FOOD · +1d'}
-                  </span>
-                </button>
-              )}
-
-              {/* Strategy Settings Toggle (Reversible Preferences) */}
+              {/* Compact collapsible Strategy Pill directly attached to Hike On */}
               <button
                 type="button"
-                className="spartan-choice-btn"
+                className="strategy-attach-bar"
                 onClick={() => {
                   hapticTap();
                   setShowStrategy((s) => !s);
                 }}
               >
-                <span className="choice-num">{wp.isResupply ? '5' : '4'}</span>
-                <span className="choice-copy">
-                  <span className="choice-label">
-                    {showStrategy ? 'Hide' : 'Adjust'} Pace, Rations &amp; Overnight Style
-                  </span>
-                  <span className="choice-sub">
-                    {run.pace} pace · {run.rations} rations · {run.camp} camp (free to tweak)
-                  </span>
+                <span>
+                  Pace &amp; Rations: <strong>{run.pace}</strong> · <strong>{run.rations}</strong> ·{' '}
+                  <strong>{run.camp}</strong>
                 </span>
-                <span className="action-cost-tag">{showStrategy ? 'CLOSE' : 'TWEAK'}</span>
+                <span>{showStrategy ? 'Hide ▴' : 'Adjust ▾'}</span>
               </button>
 
               {showStrategy && (
-                <div className="lever-grid" style={{ margin: '0.2rem 0' }}>
+                <div className="strategy-drawer strategy-attached">
                   <div className="lever-group">
                     <div className="lever-title">Pace</div>
                     <div className="lever-pills">
@@ -744,7 +788,7 @@ export function HikeScreen({ trail, run, onUpdateRun, onOpenSaves, onExitToTitle
                         [
                           ['cruising', 'Cruising'],
                           ['steady', 'Steady'],
-                          ['crushing', 'Crushing 25+'],
+                          ['crushing', 'Crushing'],
                         ] as const
                       ).map(([val, label]) => (
                         <button
@@ -765,7 +809,7 @@ export function HikeScreen({ trail, run, onUpdateRun, onOpenSaves, onExitToTitle
                         [
                           ['lean', 'Lean'],
                           ['normal', 'Normal'],
-                          ['feast', 'Hiker Hunger'],
+                          ['feast', 'Feast'],
                         ] as const
                       ).map(([val, label]) => (
                         <button
@@ -802,95 +846,232 @@ export function HikeScreen({ trail, run, onUpdateRun, onOpenSaves, onExitToTitle
                   </div>
                 </div>
               )}
+            </div>
+          )}
 
-              {/* Field Note & Shelter Register */}
+          {/* TIER 2: STOP SERVICES WITH LIVE STICKY-BAR & HIKER PREVIEW + TIGHT CONFIRM BAR */}
+          <div className="services-zone">
+            <div className="section-label" style={{ marginBottom: '0.5rem' }}>
+              {wp.isResupply ? 'Town Services & Resupply' : 'Camp Actions'}
+            </div>
+
+            {pendingConfirm && (
+              <div className="confirm-economics-box" role="alertdialog" aria-label="Confirm action">
+                <div className="confirm-econ-top">
+                  <div className="confirm-econ-title">
+                    {pendingConfirm === 'zero-day' && `Take a Zero Day in ${wp.name}?`}
+                    {pendingConfirm === 'repair-gear' && 'Replace Blown Shoes & Tune Gear?'}
+                    {pendingConfirm === 'cure-body' && `Visit Town Clinic for ${run.conditions[0]}?`}
+                    {pendingConfirm === 'camp-rest' && 'Camp Early & Rest Here?'}
+                  </div>
+                  <div className="confirm-econ-actions">
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => setPendingConfirm(null)}
+                    >
+                      Cancel
+                    </button>
+                    {pendingConfirm === 'zero-day' && (
+                      <button
+                        type="button"
+                        className="btn btn-stamp btn-sm"
+                        onClick={() => executeTown('zero-day')}
+                      >
+                        Confirm (-{formatMoney(zeroCost, trail)} · +1d)
+                      </button>
+                    )}
+                    {pendingConfirm === 'repair-gear' && (
+                      <button
+                        type="button"
+                        className="btn btn-stamp btn-sm"
+                        onClick={() => executeTown('repair-gear')}
+                      >
+                        Confirm (-{formatMoney(repairCost, trail)})
+                      </button>
+                    )}
+                    {pendingConfirm === 'cure-body' && (
+                      <button
+                        type="button"
+                        className="btn btn-stamp btn-sm"
+                        onClick={() => executeTown('cure-body')}
+                      >
+                        Confirm (-{formatMoney(clinicCost, trail)})
+                      </button>
+                    )}
+                    {pendingConfirm === 'camp-rest' && (
+                      <button
+                        type="button"
+                        className="btn btn-stamp btn-sm"
+                        onClick={executeCampRest}
+                      >
+                        Confirm (-0.7d Food · +1d)
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <small className="mono" style={{ color: 'var(--ink-muted)' }}>
+                  Projected Funds, Calendar, and Hiker relief are previewing above.
+                </small>
+              </div>
+            )}
+
+            <div className="service-grid">
               <button
                 type="button"
-                className="spartan-choice-btn"
+                className={`service-tile ${showFoodDrawer ? 'armed' : ''}`}
                 onClick={() => {
                   hapticTap();
-                  setInspectedWp(wp);
+                  setPendingConfirm(null);
+                  setShowFoodDrawer((v) => !v);
                 }}
               >
-                <span className="choice-num">{wp.isResupply ? '6' : '5'}</span>
-                <span className="choice-copy">
-                  <span className="choice-label">
-                    Read Field Note &amp; Sign Shelter Register
+                <div className="service-tile-top">
+                  <strong>{wp.isResupply ? 'Town Grocery & Dry Bag' : 'Dry Bag & Camp Kitchen'}</strong>
+                  <span className="service-badge">
+                    {run.foodDays.toFixed(1)}/{MAX_FOOD_DAYS.toFixed(0)}d
                   </span>
-                  <span className="choice-sub">{wp.tag}</span>
-                </span>
-                <span className="action-cost-tag">INFO</span>
+                </div>
+                <small>
+                  {wp.isResupply
+                    ? 'Build your resupply basket or try camp culinary roulette'
+                    : pantry.length > 0
+                      ? `In bag: ${pantry.slice(0, 3).map((id) => getFoodName(id, trail.id)).join(', ')}`
+                      : 'Open your dry bag'}
+                </small>
               </button>
+
+              {wp.isResupply ? (
+                <>
+                  <button
+                    type="button"
+                    className={`service-tile ${pendingConfirm === 'zero-day' ? 'armed' : ''}`}
+                    disabled={run.cash < zeroCost}
+                    onClick={() => {
+                      hapticTap();
+                      setShowFoodDrawer(false);
+                      setCartPreview(null);
+                      setPendingConfirm((p) => (p === 'zero-day' ? null : 'zero-day'));
+                    }}
+                  >
+                    <div className="service-tile-top">
+                      <strong>Take a Zero Day</strong>
+                      <span className="service-badge">-{formatMoney(zeroCost, trail)} · +1d</span>
+                    </div>
+                    <small>
+                      Real bed, laundry &amp; town food · heals ailments
+                      {alreadyRestedHere ? ' (Double Zero)' : ''}
+                    </small>
+                  </button>
+
+                  <button
+                    type="button"
+                    className={`service-tile ${pendingConfirm === 'repair-gear' ? 'armed' : ''}`}
+                    disabled={run.cash < repairCost || run.gear >= 96}
+                    onClick={() => {
+                      hapticTap();
+                      setShowFoodDrawer(false);
+                      setCartPreview(null);
+                      setPendingConfirm((p) => (p === 'repair-gear' ? null : 'repair-gear'));
+                    }}
+                  >
+                    <div className="service-tile-top">
+                      <strong>Outfitter Shoes &amp; Gear</strong>
+                      <span className="service-badge">
+                        {run.gear >= 96 ? 'FRESH' : `-${formatMoney(repairCost, trail)}`}
+                      </span>
+                    </div>
+                    <small>Swap worn tread &amp; torn straps (now {currGearState.label.toLowerCase()})</small>
+                  </button>
+
+                  {run.conditions.length > 0 && (
+                    <button
+                      type="button"
+                      className={`service-tile ${pendingConfirm === 'cure-body' ? 'armed' : ''}`}
+                      disabled={run.cash < clinicCost}
+                      onClick={() => {
+                        hapticTap();
+                        setShowFoodDrawer(false);
+                        setCartPreview(null);
+                        setPendingConfirm((p) => (p === 'cure-body' ? null : 'cure-body'));
+                      }}
+                    >
+                      <div className="service-tile-top">
+                        <strong>Town Clinic</strong>
+                        <span className="service-badge">-{formatMoney(clinicCost, trail)}</span>
+                      </div>
+                      <small>Treat {run.conditions[0]} &amp; patch up legs</small>
+                    </button>
+                  )}
+                </>
+              ) : (
+                <button
+                  type="button"
+                  className={`service-tile ${pendingConfirm === 'camp-rest' ? 'armed' : ''}`}
+                  disabled={run.foodDays < 0.7 || alreadyRestedHere}
+                  onClick={() => {
+                    hapticTap();
+                    setShowFoodDrawer(false);
+                    setCartPreview(null);
+                    setPendingConfirm((p) => (p === 'camp-rest' ? null : 'camp-rest'));
+                  }}
+                >
+                  <div className="service-tile-top">
+                    <strong>{alreadyRestedHere ? '✓ Rested Here' : 'Camp Early & Rest'}</strong>
+                    <span className="service-badge">
+                      {alreadyRestedHere ? 'DONE' : '-0.7d Food · +1d'}
+                    </span>
+                  </div>
+                  <small>Pitch early, tape heels, dry socks &amp; catch your breath</small>
+                </button>
+              )}
             </div>
+          </div>
+
+          {/* Quiet Footer Link to Field Notes & Shelter Register */}
+          <div className="utility-strip">
+            <button
+              type="button"
+              className="utility-link-btn"
+              onClick={() => {
+                hapticTap();
+                setInspectedWp(wp);
+              }}
+            >
+              Read Field Note &amp; Shelter Register for {wp.name} ↗
+            </button>
           </div>
         </section>
       )}
 
-      {/* Town Grocery & Camp Kitchen Modal */}
-      {showFoodModal && (
-        <FoodBagModal
+      {/* Full-Trail Continental / Island Atlas Modal */}
+      {showAtlas && (
+        <TrailMap
           trail={trail}
           run={run}
-          isTown={Boolean(wp.isResupply)}
-          onUpdateRun={(next, receipt) => commitRunWithFeedback(next, receipt)}
-          onClose={() => setShowFoodModal(false)}
+          mode="atlas"
+          onSelectWaypoint={(selected) => {
+            setShowAtlas(false);
+            setInspectedWp(selected);
+          }}
+          onCloseAtlas={() => setShowAtlas(false)}
         />
       )}
 
-      {/* Full Dual Topo Map & Elevation Profile Modal */}
-      {showMapModal && (
-        <div
-          className="modal-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Topo Map and Elevation Profile"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setShowMapModal(false);
-          }}
-        >
-          <div className="modal-sheet" style={{ maxWidth: '880px' }}>
-            <div className="modal-header">
-              <h2>
-                {trail.name} — Topo &amp; GPS ({trail.waypoints.length} Stops)
-              </h2>
-              <button type="button" className="btn btn-sm" onClick={() => setShowMapModal(false)}>
-                Close
-              </button>
-            </div>
-            <TopoHeader
-              trail={trail}
-              run={run}
-              onSelectWaypoint={(selected) => {
-                setShowMapModal(false);
-                setInspectedWp(selected);
-              }}
-              onOpenSaves={() => {
-                setShowMapModal(false);
-                onOpenSaves();
-              }}
-              onExitToTitle={() => {
-                setShowMapModal(false);
-                onExitToTitle();
-              }}
-            />
-          </div>
-        </div>
-      )}
-
-      {/* Trail Log Modal */}
+      {/* Trail Journal Modal */}
       {showLogModal && (
         <div
           className="modal-backdrop"
           role="dialog"
           aria-modal="true"
-          aria-label="Trail Log"
+          aria-label="Trail Journal"
           onClick={(e) => {
             if (e.target === e.currentTarget) setShowLogModal(false);
           }}
         >
           <div className="modal-sheet">
             <div className="modal-header">
-              <h2>Trail Log ({run.log.length} Entries)</h2>
+              <h2>Trail Journal ({run.log.length} Entries)</h2>
               <button type="button" className="btn btn-sm" onClick={() => setShowLogModal(false)}>
                 Close
               </button>
@@ -972,12 +1153,7 @@ export function HikeScreen({ trail, run, onUpdateRun, onOpenSaves, onExitToTitle
           contextText={run.pendingMicroGame.contextText}
           onFinish={(res) => {
             const next = resolveMicroGame(run, res);
-            commitRunWithFeedback(
-              next,
-              next.lastOutcome
-                ? `✓ ${next.lastOutcome.title} (${next.lastOutcome.deltas.join(' · ')})`
-                : undefined
-            );
+            commitRunWithFeedback(next, next.lastOutcome?.title);
           }}
         />
       )}

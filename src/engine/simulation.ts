@@ -6,17 +6,25 @@ import {
   type FoodItemId,
 } from '../data/food';
 import { SHARED_EVENTS } from '../data/sharedEvents';
+import {
+  buildTramilyEncounter,
+  createInitialTramily,
+  generateRegisterNote,
+  maybeSpawnLoomingThreat,
+} from '../data/story';
 import { getTrail } from '../data/trails';
 import { hashSeedToInt, nextRandom, normalizeSeed, pickFrom } from './rng';
 import type {
   ArchetypeId,
   EventChoice,
+  LoomingThreat,
   MicroGameKind,
   RunState,
   StatDelta,
   TrailConfig,
   TrailEvent,
   TrailId,
+  TramilyMember,
   Waypoint,
 } from '../types/game';
 
@@ -110,6 +118,11 @@ export function createNewRun(
     microGamesWon: 0,
     eventsSeen: [],
     discoveredLandmarks: [startWp.id],
+    tramily: createInitialTramily(trailId),
+    activeThreat: null,
+    registerNote: null,
+    choicesMemory: [],
+    cumulativeElevGainFt: 0,
     activeEvent: null,
     lastOutcome: {
       title: `Mile 0 — ${startWp.name}`,
@@ -133,6 +146,110 @@ export function createNewRun(
 
 function hasGearTag(run: RunState, tag: string): boolean {
   return run.gearIds.some((id) => GEAR_ITEMS.find((g) => g.id === id)?.tag === tag);
+}
+
+export interface StretchForecast {
+  legDist: number;
+  elevDiff: number;
+  estDays: number;
+  estFoodBurn: number;
+  estCampCost: number;
+  nextResupplyWp: Waypoint | null;
+  distToResupply: number;
+  estFoodToResupply: number;
+  estDaysToResupply: number;
+  lowFoodWarning: boolean;
+}
+
+function calcStretchNumbers(
+  run: RunState,
+  trail: TrailConfig,
+  fromIdx: number,
+  toIdx: number
+): { legDist: number; elevDiff: number; estDays: number; estFoodBurn: number; estCampCost: number } {
+  const archetype = ARCHETYPES.find((a) => a.id === run.archetypeId) ?? ARCHETYPES[0];
+  const prevWp = trail.waypoints[fromIdx];
+  const nextWp = trail.waypoints[toIdx];
+  const legDist = Math.max(1, nextWp.distance - prevWp.distance);
+  const elevDiff = nextWp.elevationFt - prevWp.elevationFt;
+  const climbFactor = Math.max(0, elevDiff) / 3800;
+  const progressRatio = toIdx / Math.max(1, trail.waypoints.length - 1);
+
+  const baseDailyDist =
+    trail.id === 'kungsleden'
+      ? 19
+      : trail.id === 'ght'
+        ? 14
+        : trail.id === 'shikoku'
+          ? 27
+          : trail.id === 'te-araroa'
+            ? 24
+            : 18.5;
+
+  const paceMult = run.pace === 'cruising' ? 0.84 : run.pace === 'crushing' ? 1.24 : 1.0;
+  const trailLegsBonus =
+    run.archetypeId === 'office-escapee' && progressRatio > 0.2 ? 1.12 : 1.0;
+  const shoeSpeedBonus = hasGearTag(run, 'fast-shoes') ? 1.06 : 1.0;
+  const conditionSlowdown = run.conditions.length > 0 ? 0.88 : 1.0;
+
+  const effectiveDaily =
+    baseDailyDist *
+    archetype.modifiers.speedMult *
+    paceMult *
+    trailLegsBonus *
+    shoeSpeedBonus *
+    conditionSlowdown;
+
+  const estDays = Math.max(1, Math.round(legDist / effectiveDaily + climbFactor * 0.55));
+  const foodRate = run.rations === 'lean' ? 0.28 : run.rations === 'feast' ? 0.52 : 0.38;
+  const estFoodBurn = Math.round(Math.min(2.8, Math.max(0.5, estDays * foodRate * 0.35)) * 10) / 10;
+
+  let estCampCost = 0;
+  if (run.camp === 'town' && nextWp.isResupply) {
+    estCampCost = scaleCurrency(35, trail);
+  }
+  return { legDist, elevDiff, estDays, estFoodBurn, estCampCost };
+}
+
+export function estimateNextStretch(run: RunState, trail: TrailConfig): StretchForecast | null {
+  if (run.waypointIndex >= trail.waypoints.length - 1) return null;
+  const immediate = calcStretchNumbers(run, trail, run.waypointIndex, run.waypointIndex + 1);
+
+  // Find next Resupply Town ahead (or terminus)
+  let nextResupplyIdx = -1;
+  for (let i = run.waypointIndex + 1; i < trail.waypoints.length; i++) {
+    if (trail.waypoints[i].isResupply || i === trail.waypoints.length - 1) {
+      nextResupplyIdx = i;
+      break;
+    }
+  }
+
+  let estDaysToResupply = immediate.estDays;
+  let estFoodToResupply = immediate.estFoodBurn;
+  let distToResupply = immediate.legDist;
+  let nextResupplyWp: Waypoint | null = null;
+
+  if (nextResupplyIdx > run.waypointIndex) {
+    nextResupplyWp = trail.waypoints[nextResupplyIdx];
+    distToResupply = Math.max(1, nextResupplyWp.distance - trail.waypoints[run.waypointIndex].distance);
+    estDaysToResupply = 0;
+    estFoodToResupply = 0;
+    for (let i = run.waypointIndex; i < nextResupplyIdx; i++) {
+      const seg = calcStretchNumbers(run, trail, i, i + 1);
+      estDaysToResupply += seg.estDays;
+      estFoodToResupply += seg.estFoodBurn;
+    }
+    estFoodToResupply = Math.round(estFoodToResupply * 10) / 10;
+  }
+
+  return {
+    ...immediate,
+    nextResupplyWp,
+    distToResupply,
+    estDaysToResupply,
+    estFoodToResupply,
+    lowFoodWarning: run.foodDays + 0.05 < estFoodToResupply,
+  };
 }
 
 function applyDelta(
@@ -559,6 +676,38 @@ export function advanceLeg(run: RunState): RunState {
     }
   }
 
+  // Escalate untreated nagging injuries when pushing hard without rest
+  if (run.conditions.length > 0 && run.pace === 'crushing') {
+    bodyDelta -= 5;
+    moraleDelta -= 3;
+  }
+
+  // Resolve looming threat impact if we just walked straight into its target waypoint
+  let nextThreat: LoomingThreat | null = run.activeThreat ?? null;
+  let threatNote = '';
+  if (nextThreat && nextIndex >= nextThreat.targetWaypointIndex) {
+    if (nextThreat.kind === 'wildfire') {
+      bodyDelta -= 5;
+      moraleDelta -= 6;
+      threatNote = ` Heavy wildfire smoke choked the valley near ${nextWp.name}.`;
+    } else if (nextThreat.kind === 'snow' || nextThreat.kind === 'storm') {
+      bodyDelta -= 6;
+      gearDelta -= 4;
+      threatNote = ` The ${nextThreat.title.toLowerCase()} broke right over your tent.`;
+    } else if (nextThreat.kind === 'river-surge') {
+      bodyDelta -= 4;
+      moraleDelta -= 4;
+      threatNote = ` Waist-deep flooded crossings slowed every step into ${nextWp.name}.`;
+    } else {
+      bodyDelta -= 5;
+      waterDelta -= 14;
+      threatNote = ` The heatwave hammered the exposed stretch into ${nextWp.name}.`;
+    }
+    nextThreat = null;
+  } else if (nextThreat && nextThreat.targetWaypointIndex - nextIndex <= 1) {
+    nextThreat = { ...nextThreat, severity: 'warning' };
+  }
+
   const delta: StatDelta = {
     body: bodyDelta,
     morale: moraleDelta,
@@ -569,6 +718,8 @@ export function advanceLeg(run: RunState): RunState {
     specialGauge: specialDelta || undefined,
   };
 
+  const gainedClimb = Math.max(0, elevDiff) + Math.round(legDist * 85);
+
   const { next: applied, labels } = applyDelta(
     {
       ...run,
@@ -577,6 +728,7 @@ export function advanceLeg(run: RunState): RunState {
       dayOfYear: run.dayOfYear + legDays,
       weather,
       rngState: rng,
+      cumulativeElevGainFt: (run.cumulativeElevGainFt ?? 0) + gainedClimb,
       discoveredLandmarks: run.discoveredLandmarks.includes(nextWp.id)
         ? run.discoveredLandmarks
         : [...run.discoveredLandmarks, nextWp.id],
@@ -584,6 +736,42 @@ export function advanceLeg(run: RunState): RunState {
     delta,
     trail
   );
+
+  // Advance Tramily companions organically along the route (leapfrogging your bubble)
+  const baseTramily: TramilyMember[] =
+    run.tramily && run.tramily.length > 0 ? run.tramily : createInitialTramily(trail.id);
+  const nextTramily: TramilyMember[] = baseTramily.map((member) => {
+    if (member.status !== 'hiking') return member;
+    const [rStep, rNext] = nextRandom(applied.rngState);
+    applied.rngState = rNext;
+    // Keep tramily orbiting within ~3 stops of the player for natural leapfrogging
+    let step = rStep < 0.22 ? 0 : rStep < 0.78 ? 1 : 2;
+    if (member.waypointIndex > nextIndex + 3) step = 0;
+    if (member.waypointIndex < nextIndex - 3) step = 2;
+    const nextPos = Math.min(trail.waypoints.length - 1, member.waypointIndex + step);
+    return {
+      ...member,
+      waypointIndex: nextPos,
+      met: member.met || Math.abs(nextPos - nextIndex) <= 1,
+      status: nextPos >= trail.waypoints.length - 1 ? 'finished' : 'hiking',
+    };
+  });
+
+  // Spawn a foreshadowed Looming Threat 2 stops ahead if none active
+  if (!nextThreat && nextIndex >= 2 && nextIndex < trail.waypoints.length - 3) {
+    const [tRoll, tRng] = nextRandom(applied.rngState);
+    applied.rngState = tRng;
+    if (tRoll < 0.34) {
+      const spawned = maybeSpawnLoomingThreat(trail, nextIndex, applied.rngState);
+      nextThreat = spawned.threat;
+      applied.rngState = spawned.rngState;
+    }
+  }
+
+  // Generate handwritten Shelter Register note if a Tramily member passed through here
+  const noteRes = generateRegisterNote(nextTramily, nextIndex, nextWp, trail, applied.rngState);
+  applied.rngState = noteRes.rngState;
+  const registerNote = noteRes.note;
 
   // Offer an organic Trail Name around leg 3 or 4 if hiker doesn't have one yet
   let trailNameCandidate = applied.trailNameCandidate;
@@ -593,15 +781,44 @@ export function advanceLeg(run: RunState): RunState {
     applied.rngState = rng2;
   }
 
-  // Pick a trail event unless we just reached the final terminus
+  // Pick a trail event (occasionally a recurring Tramily callback encounter!)
   let activeEvent: TrailEvent | null = null;
   let eventsSeen = applied.eventsSeen;
   if (nextIndex < trail.waypoints.length - 1) {
-    const [ev, rng3] = selectEventForWaypoint(applied, trail, nextWp, applied.rngState);
-    applied.rngState = rng3;
-    if (ev) {
-      activeEvent = ev;
-      eventsSeen = [...eventsSeen, ev.id];
+    const nearbyTramily = nextTramily.filter(
+      (m) => m.status === 'hiking' && Math.abs(m.waypointIndex - nextIndex) <= 1
+    );
+    const [tramilyRoll, tramilyRng] = nextRandom(applied.rngState);
+    applied.rngState = tramilyRng;
+    const shouldTramilyRescue =
+      applied.foodDays <= 1.2 && nearbyTramily.some((m) => m.bond >= 1);
+    const shouldTramilyEvent =
+      nearbyTramily.length > 0 &&
+      nextIndex >= 2 &&
+      (shouldTramilyRescue || tramilyRoll < 0.24);
+
+    if (shouldTramilyEvent) {
+      const targetMember =
+        (shouldTramilyRescue
+          ? nearbyTramily.find((m) => m.bond >= 1)
+          : nearbyTramily[0]) ?? nearbyTramily[0];
+      const built = buildTramilyEncounter(
+        targetMember,
+        applied,
+        trail,
+        nextWp,
+        applied.rngState
+      );
+      applied.rngState = built.rngState;
+      activeEvent = built.event;
+      eventsSeen = [...eventsSeen, built.event.id];
+    } else {
+      const [ev, rng3] = selectEventForWaypoint(applied, trail, nextWp, applied.rngState);
+      applied.rngState = rng3;
+      if (ev) {
+        activeEvent = ev;
+        eventsSeen = [...eventsSeen, ev.id];
+      }
     }
   }
 
@@ -641,13 +858,16 @@ export function advanceLeg(run: RunState): RunState {
   const legSummaryText =
     nextIndex === trail.waypoints.length - 1
       ? `Final push complete! You arrived at ${nextWp.name} (${nextWp.distance.toLocaleString()} ${trail.distanceUnit}) on ${formatDayOfYear(applied.dayOfYear)}.`
-      : `Hiked ${legDist} ${trail.distanceUnit} in ${legDays} days (${weather}) to ${nextWp.name} (${nextWp.elevationFt.toLocaleString()} ft). ${campMenu}`;
+      : `Hiked ${legDist} ${trail.distanceUnit} in ${legDays} days (${weather}) to ${nextWp.name} (${nextWp.elevationFt.toLocaleString()} ft).${threatNote} ${campMenu}`;
 
   const updated: RunState = {
     ...applied,
     body: finalBody,
     morale: finalMorale,
     pantry: nextPantry,
+    tramily: nextTramily,
+    activeThreat: nextThreat,
+    registerNote,
     trailNameCandidate,
     activeEvent,
     eventsSeen,
@@ -655,7 +875,7 @@ export function advanceLeg(run: RunState): RunState {
       title: `Arrived: ${nextWp.name}`,
       text: legSummaryText,
       deltas: [`+${legDays}d`, ...labels],
-      isWarning: finalBody < 30 || finalMorale < 30 || applied.foodDays < 1.2,
+      isWarning: finalBody < 30 || finalMorale < 30 || applied.foodDays < 1.2 || Boolean(threatNote),
     },
     log: [
       {
@@ -733,9 +953,35 @@ export function resolveEventChoice(run: RunState, choice: EventChoice): RunState
     };
   }
 
+  // Update Tramily bond / status if this was a recurring Tramily encounter
+  let nextTramily = next.tramily;
+  if (nextTramily && ev.id.startsWith('tramily-')) {
+    nextTramily = nextTramily.map((m) => {
+      if (!ev.id.includes(m.id)) return m;
+      if (choice.id === 'wish-well') {
+        return { ...m, status: 'dropped', bond: Math.max(-2, m.bond - 1) };
+      }
+      if (
+        choice.id === 'stay-camp' ||
+        choice.id === 'tough-love' ||
+        choice.id === 'split-bunk' ||
+        choice.id === 'share-dinner' ||
+        choice.id === 'accept-stash' ||
+        choice.id === 'split-half'
+      ) {
+        return { ...m, bond: Math.min(3, m.bond + 1), met: true };
+      }
+      if (choice.id === 'night-hike') {
+        return { ...m, bond: Math.max(-2, m.bond - 1) };
+      }
+      return m;
+    });
+  }
+
   const wp = trail.waypoints[next.waypointIndex];
   const withLog: RunState = {
     ...next,
+    tramily: nextTramily,
     trailNameCandidate,
     lastOutcome: {
       title: triggeredRisk ? `Rough Turn — ${ev.title}` : ev.title,
@@ -935,29 +1181,46 @@ export function performTownAction(run: RunState, action: TownActionKind): RunSta
   return checkRunEnd(withLog, trail);
 }
 
-export function buyFoodItem(run: RunState, itemId: FoodItemId): RunState {
+export function checkoutFoodCart(run: RunState, itemIds: FoodItemId[]): RunState {
   if (run.status !== 'active' || run.activeEvent || run.pendingMicroGame) return run;
+  if (itemIds.length === 0) return run;
   const trail = getTrail(run.trailId);
   const wp = trail.waypoints[run.waypointIndex];
-  if (!wp.isResupply || run.foodDays >= MAX_FOOD_DAYS - 0.05) return run;
+  if (!wp.isResupply) return run;
 
-  const item = getFoodStaples(trail.id).find((f) => f.id === itemId);
-  if (!item) return run;
-  const cost = scaleCurrency(item.usdCost, trail);
-  if (run.cash < cost) return run;
+  const staples = getFoodStaples(trail.id);
+  let totalCost = 0;
+  let totalFood = 0;
+  const names: string[] = [];
+
+  for (const id of itemIds) {
+    const item = staples.find((f) => f.id === id);
+    if (!item) continue;
+    totalCost += scaleCurrency(item.usdCost, trail);
+    totalFood += item.foodDays;
+    names.push(item.shortName);
+  }
+
+  if (totalCost > run.cash || totalFood <= 0) return run;
+
+  const addedFood = Math.min(
+    Math.round((MAX_FOOD_DAYS - run.foodDays) * 10) / 10,
+    Math.round(totalFood * 10) / 10
+  );
 
   const { next, labels } = applyDelta(
     run,
-    { cash: -cost, foodDays: item.foodDays, water: 100 },
+    { cash: -totalCost, foodDays: addedFood, water: 100 },
     trail
   );
 
-  const text = `Packed ${item.name} into your 5-day dry bag (${next.foodDays.toFixed(1)} / ${MAX_FOOD_DAYS.toFixed(1)}d).`;
+  const uniqueNames = Array.from(new Set(names)).join(', ');
+  const text = `Packed ${itemIds.length} item${itemIds.length > 1 ? 's' : ''} (${uniqueNames}) into your 5-day dry bag.`;
   return {
     ...next,
-    pantry: [...(next.pantry ?? []), item.id].slice(-10),
+    pantry: [...(next.pantry ?? []), ...itemIds].slice(-12),
     lastOutcome: {
-      title: `Stocked: ${item.shortName}`,
+      title: `Resupplied in ${wp.name}`,
       text,
       deltas: labels,
     },
@@ -972,6 +1235,10 @@ export function buyFoodItem(run: RunState, itemId: FoodItemId): RunState {
       ...next.log,
     ].slice(0, 60),
   };
+}
+
+export function buyFoodItem(run: RunState, itemId: FoodItemId): RunState {
+  return checkoutFoodCart(run, [itemId]);
 }
 
 export function cookCampCombo(run: RunState, a: FoodItemId, b: FoodItemId): RunState {

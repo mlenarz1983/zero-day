@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { describeBody, describeGear, describeMorale, describePack } from '../data/story';
 import { formatDayOfYear, formatMoney } from '../engine/simulation';
 import { hapticTap } from '../engine/haptics';
+import { LivingHiker } from './LivingHiker';
 import type { RunState, TrailConfig, Waypoint } from '../types/game';
 
 interface Props {
@@ -18,16 +20,12 @@ function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
 }
 
-function fmtDelta(val: number, suffix = ''): string {
-  const r = Math.round(val);
-  if (r === 0) return '—';
-  return `${r > 0 ? '+' : ''}${r}${suffix}`;
-}
-
 /**
- * Snappy 6.5-second Spartan Oregon-Trail-style traveling sequence between stops:
- * Animates the woodcut hiker striding across scrolling topo ridges while
- * live Day, Miles, Elevation, Body, Morale, Food, Water, Gear, and Funds update.
+ * Snappy 6.5-second Visual-First Travel Sequence:
+ *  - Animates the Living Woodcut Hiker striding across scrolling topo ridges with live pack weight,
+ *    posture hunch, weather gear, duct-taped shoes, and shifting facial expression.
+ *  - Shows only real hiker numbers (Day, Miles, Elev, Food days, Funds) + human status shifts
+ *    instead of raw percentage spreadsheets.
  */
 export function TravelAnimation({ trail, fromRun, toRun, fromWp, toWp, onComplete }: Props) {
   const [progress, setProgress] = useState(0); // 0..1
@@ -58,7 +56,7 @@ export function TravelAnimation({ trail, fromRun, toRun, fromWp, toWp, onComplet
         setProgress(next);
         if (next >= 1) {
           finishedRef.current = true;
-          window.setTimeout(() => onComplete(), 240);
+          window.setTimeout(() => onComplete(), 220);
           return;
         }
       }
@@ -69,7 +67,6 @@ export function TravelAnimation({ trail, fromRun, toRun, fromWp, toWp, onComplet
     return () => cancelAnimationFrame(raf);
   }, [onComplete]);
 
-  // Keyboard / TV remote support: Space pauses, Enter skips ahead
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (e.key === ' ') {
@@ -89,7 +86,6 @@ export function TravelAnimation({ trail, fromRun, toRun, fromWp, toWp, onComplet
 
   const legDist = Math.max(1, toWp.distance - fromWp.distance);
   const elevDiff = toWp.elevationFt - fromWp.elevationFt;
-  const legDays = Math.max(1, toRun.day - fromRun.day);
 
   const curDist = Math.round(lerp(fromWp.distance, toWp.distance, progress));
   const curElev = Math.round(lerp(fromWp.elevationFt, toWp.elevationFt, progress));
@@ -99,14 +95,20 @@ export function TravelAnimation({ trail, fromRun, toRun, fromWp, toWp, onComplet
   const curBody = Math.round(lerp(fromRun.body, toRun.body, progress));
   const curMorale = Math.round(lerp(fromRun.morale, toRun.morale, progress));
   const curFood = lerp(fromRun.foodDays, toRun.foodDays, progress);
-  const curWater = Math.round(lerp(fromRun.water, toRun.water, progress));
   const curGear = Math.round(lerp(fromRun.gear, toRun.gear, progress));
   const curCash = Math.round(lerp(fromRun.cash, toRun.cash, progress));
 
-  const dBody = toRun.body - fromRun.body;
-  const dMorale = toRun.morale - fromRun.morale;
+  const bodyState = describeBody(curBody, toRun.conditions);
+  const moraleState = describeMorale(curMorale);
+  const packState = describePack(curFood);
+  const gearState = describeGear(curGear);
+
+  const fromBodyLabel = describeBody(fromRun.body, fromRun.conditions).label;
+  const toBodyLabel = describeBody(toRun.body, toRun.conditions).label;
+  const fromMoraleLabel = describeMorale(fromRun.morale).label;
+  const toMoraleLabel = describeMorale(toRun.morale).label;
+
   const dFood = Math.round((toRun.foodDays - fromRun.foodDays) * 10) / 10;
-  const dGear = toRun.gear - fromRun.gear;
   const dCash = toRun.cash - fromRun.cash;
 
   const campLine = useMemo(() => {
@@ -115,9 +117,12 @@ export function TravelAnimation({ trail, fromRun, toRun, fromWp, toWp, onComplet
     return idx >= 0 ? raw.slice(idx) : null;
   }, [toRun.lastOutcome?.text]);
 
-  // Chronological trail dispatches revealed as the hiker walks
   const dispatches = useMemo(() => {
-    const items: { at: number; text: string }[] = [
+    const bodyShift =
+      fromBodyLabel !== toBodyLabel ? `Body: ${fromBodyLabel} → ${toBodyLabel}` : `Body holding ${toBodyLabel.toLowerCase()}`;
+    const moraleShift =
+      fromMoraleLabel !== toMoraleLabel ? ` · Mind: ${fromMoraleLabel} → ${toMoraleLabel}` : '';
+    return [
       {
         at: 0.02,
         text: `Breaking camp at ${fromWp.name} — ${legDist} ${trail.distanceUnit} (${
@@ -125,25 +130,37 @@ export function TravelAnimation({ trail, fromRun, toRun, fromWp, toWp, onComplet
         }).`,
       },
       {
-        at: 0.3,
-        text: `${toRun.weather} across ${toWp.region}: ${fmtDelta(dBody)} Body · ${fmtDelta(dMorale)} Morale · ${fmtDelta(dGear, '%')} Shoes${
-          dCash < 0 ? ` · ${formatMoney(dCash, trail)} Funds` : ''
+        at: 0.32,
+        text: `${toRun.weather} across ${toWp.region}: ${bodyShift}${moraleShift}${
+          dCash < 0 ? ` · Spent ${formatMoney(Math.abs(dCash), trail)}` : ''
         }.`,
       },
       {
-        at: 0.6,
+        at: 0.62,
         text:
           campLine ??
-          `Burned ${Math.abs(dFood).toFixed(1)}d of rations (${toRun.foodDays.toFixed(1)}d left in pack).`,
+          `Ate ${Math.abs(dFood).toFixed(1)}d from the dry bag (${toRun.foodDays.toFixed(1)}d remaining).`,
       },
     ];
-    return items;
-  }, [fromWp.name, legDist, trail, elevDiff, toRun.weather, toRun.foodDays, toWp.region, dBody, dMorale, dGear, dCash, dFood, campLine]);
+  }, [
+    fromBodyLabel,
+    toBodyLabel,
+    fromMoraleLabel,
+    toMoraleLabel,
+    fromWp.name,
+    legDist,
+    trail,
+    elevDiff,
+    toRun.weather,
+    toWp.region,
+    dCash,
+    campLine,
+    dFood,
+    toRun.foodDays,
+  ]);
 
   const activeDispatches = dispatches.filter((d) => progress >= d.at);
-  const stridePhase = progress * 44;
-  const legSwing = Math.sin(stridePhase) * 9;
-  const bodyBob = Math.abs(Math.sin(stridePhase)) * 2.6;
+  const stridePhase = progress * 40;
   const scrollX = -((progress * 520) % 260);
   const secondsLeft = Math.max(
     0,
@@ -155,6 +172,9 @@ export function TravelAnimation({ trail, fromRun, toRun, fromWp, toWp, onComplet
   const stamp = trail.theme.stamp;
   const paper = trail.theme.paper;
   const paperDark = trail.theme.paperDark;
+
+  const isStorm =
+    toRun.weather === 'Rain' || toRun.weather === 'Snow Squall' || toRun.weather === 'High Wind';
 
   return (
     <section className="spartan-card" aria-label="Hiking between stops">
@@ -173,17 +193,22 @@ export function TravelAnimation({ trail, fromRun, toRun, fromWp, toWp, onComplet
         </div>
       </div>
 
-      {/* Animated Woodcut Trail March SVG */}
+      {/* Animated Woodcut Trail March with Living Hiker */}
       <div className="vignette-frame" style={{ marginBottom: '0.75rem' }}>
-        <svg className="vignette-svg" viewBox="0 0 640 155" preserveAspectRatio="xMidYMid slice">
-          <rect width="640" height="155" fill={paper} />
+        <svg className="vignette-svg" viewBox="0 0 640 165" preserveAspectRatio="xMidYMid slice">
+          <rect width="640" height="165" fill={isStorm ? paperDark : paper} />
+
+          {/* Sun / Weather sky */}
+          {toRun.weather === 'Heatwave' && (
+            <circle cx="560" cy="30" r="18" fill={stamp} fillOpacity="0.8" />
+          )}
 
           {/* Distant parallax contour mountains */}
           <g transform={`translate(${scrollX * 0.45}, 0)`}>
             {[0, 260, 520, 780].map((ox) => (
               <path
                 key={ox}
-                d={`M${ox} 118 L${ox + 58} 54 L${ox + 115} 92 L${ox + 182} 38 L${ox + 260} 118 Z`}
+                d={`M${ox} 122 L${ox + 58} 54 L${ox + 115} 94 L${ox + 182} 38 L${ox + 260} 122 Z`}
                 fill={accent}
                 fillOpacity="0.18"
                 stroke={ink}
@@ -193,124 +218,121 @@ export function TravelAnimation({ trail, fromRun, toRun, fromWp, toWp, onComplet
             ))}
           </g>
 
-          {/* Midground scrolling pines / trail markers */}
+          {/* Midground scrolling pines & trail blaze markers */}
           <g transform={`translate(${scrollX}, 0)`}>
             {[0, 260, 520, 780].map((ox) => (
               <g key={ox}>
-                <polygon points={`${ox + 44},84 ${ox + 34},118 ${ox + 54},118`} fill={ink} fillOpacity="0.72" />
-                <polygon points={`${ox + 150},92 ${ox + 141},118 ${ox + 159},118`} fill={ink} fillOpacity="0.62" />
-                {/* Trail blaze post scrolling past */}
-                <rect x={ox + 215} y="96" width="6" height="24" fill={ink} />
-                <rect x={ox + 216.5} y="99" width="3" height="9" fill={trail.theme.blaze} />
+                <polygon points={`${ox + 44},86 ${ox + 34},122 ${ox + 54},122`} fill={ink} fillOpacity="0.7" />
+                <polygon points={`${ox + 150},94 ${ox + 141},122 ${ox + 159},122`} fill={ink} fillOpacity="0.58" />
+                <rect x={ox + 215} y="100" width="6" height="24" fill={ink} />
+                <rect x={ox + 216.5} y="103" width="3" height="9" fill={trail.theme.blaze} />
               </g>
             ))}
           </g>
 
           {/* Footpath ground */}
-          <rect x="0" y="118" width="640" height="37" fill={paperDark} />
-          <line x1="0" y1="118" x2="640" y2="118" stroke={ink} strokeWidth="2" />
+          <rect x="0" y="122" width="640" height="43" fill={paperDark} />
+          <line x1="0" y1="122" x2="640" y2="122" stroke={ink} strokeWidth="2" />
 
-          {/* Animated Woodcut Thru-Hiker marching from left toward destination */}
-          <g transform={`translate(${90 + progress * 410}, ${74 - bodyBob})`}>
-            {/* Backpack */}
-            <rect x="-15" y="9" width="12" height="22" rx="3" fill={accent} stroke={ink} strokeWidth="2" />
-            <line x1="-14" y1="15" x2="-4" y2="15" stroke={paper} strokeWidth="1.5" />
-            {/* Head + brimmed trail hat */}
-            <circle cx="3" cy="3" r="5" fill={ink} />
-            <line x1="-3" y1="0" x2="10" y2="0" stroke={ink} strokeWidth="2" />
-            {/* Torso */}
-            <line x1="2" y1="8" x2="0" y2="27" stroke={ink} strokeWidth="3" strokeLinecap="round" />
-            {/* Striding legs */}
-            <line x1="0" y1="27" x2={legSwing} y2="45" stroke={ink} strokeWidth="2.8" strokeLinecap="round" />
-            <line x1="0" y1="27" x2={-legSwing} y2="45" stroke={ink} strokeWidth="2.8" strokeLinecap="round" />
-            {/* Trekking pole arm */}
-            <line x1="2" y1="14" x2={12 - legSwing * 0.5} y2="24" stroke={ink} strokeWidth="2.2" strokeLinecap="round" />
-            <line x1={12 - legSwing * 0.5} y1="24" x2={15 - legSwing * 0.7} y2="45" stroke={stamp} strokeWidth="1.8" strokeLinecap="round" />
+          {/* Destination signpost */}
+          <g transform="translate(566, 90)">
+            <rect x="0" y="0" width="5" height="34" fill={ink} />
+            <rect x="-12" y="4" width="32" height="12" fill={paper} stroke={ink} strokeWidth="1.4" />
+            <text x="4" y="12.5" textAnchor="middle" fontFamily="IBM Plex Mono, monospace" fontSize="7" fontWeight="700" fill={ink}>
+              STOP
+            </text>
           </g>
 
-          {/* Destination cairn/signpost on right */}
-          <g transform="translate(558, 92)">
-            <rect x="0" y="0" width="5" height="28" fill={ink} />
-            <polygon points="5,2 34,2 40,8 34,14 5,14" fill={stamp} stroke={ink} strokeWidth="1.4" />
+          {/* Living Woodcut Hiker marching with real pack weight, fatigue & expression */}
+          <g transform={`translate(${92 + progress * 410}, 78)`}>
+            <LivingHiker
+              trail={trail}
+              body={curBody}
+              morale={curMorale}
+              foodDays={curFood}
+              gear={curGear}
+              weather={toRun.weather}
+              conditions={toRun.conditions}
+              mode="march"
+              stridePhase={stridePhase}
+            />
           </g>
 
-          {/* Live weather strokes */}
+          {/* Live weather streaks */}
           {toRun.weather === 'Rain' && (
-            <g stroke={ink} strokeWidth="1.1" strokeOpacity="0.35">
-              {[50, 130, 210, 290, 370, 450, 530, 600].map((x) => (
-                <line key={x} x1={x} y1="8" x2={x - 14} y2="54" />
+            <g stroke={ink} strokeOpacity="0.34" strokeWidth="1.2">
+              {[40, 100, 160, 220, 280, 340, 400, 460, 520, 580].map((x) => (
+                <line key={x} x1={x} y1="10" x2={x - 16} y2="62" />
               ))}
             </g>
           )}
           {toRun.weather === 'Snow Squall' && (
-            <g fill="#ffffff" stroke={ink} strokeWidth="0.6">
-              {[70, 160, 250, 340, 430, 520, 590].map((x, i) => (
-                <circle key={x} cx={x} cy={22 + ((i * 23 + Math.round(progress * 90)) % 90)} r="2.6" />
+            <g fill="#ffffff" stroke={ink} strokeOpacity="0.25" strokeWidth="0.6">
+              {[50, 120, 190, 260, 330, 410, 480, 550].map((x, i) => (
+                <circle key={x} cx={x} cy={22 + ((i * 23 + Math.round(progress * 60)) % 75)} r="2.6" />
               ))}
             </g>
           )}
+
+          {/* Mini progress track embedded in footpath */}
+          <line x1="22" y1="149" x2="618" y2="149" stroke={ink} strokeOpacity="0.22" strokeWidth="4" strokeLinecap="round" />
+          <line
+            x1="22"
+            y1="149"
+            x2={22 + progress * 596}
+            y2="149"
+            stroke={stamp}
+            strokeWidth="4"
+            strokeLinecap="round"
+          />
+          <text x="22" y="140" fontFamily="IBM Plex Mono, monospace" fontSize="8.5" fontWeight="700" fill={ink}>
+            {fromWp.name}
+          </text>
+          <text x="618" y="140" textAnchor="end" fontFamily="IBM Plex Mono, monospace" fontSize="8.5" fontWeight="700" fill={ink}>
+            {toWp.name}
+          </text>
         </svg>
       </div>
 
-      {/* Progress Bar */}
-      <div className="travel-progress-bar" aria-label={`Leg progress ${Math.round(progress * 100)}%`}>
-        <div className="travel-progress-fill" style={{ width: `${Math.round(progress * 100)}%` }} />
-      </div>
-
-      {/* Live Ticking Body / Supplies / Funds Telemetry */}
-      <div className="travel-live-grid">
-        <div className="travel-cell">
+      {/* Human State Tells + Real Hiker Numbers (Zero % Spreadsheet) */}
+      <div className="march-human-strip">
+        <div className="march-human-chip">
           <span>BODY</span>
-          <strong>{curBody}%</strong>
-          <small className={dBody < 0 ? 'delta-neg' : 'delta-pos'}>{fmtDelta(dBody)}</small>
+          <strong className={`tone-${bodyState.tone}`}>{bodyState.label}</strong>
         </div>
-        <div className="travel-cell">
-          <span>MORALE</span>
-          <strong>{curMorale}%</strong>
-          <small className={dMorale < 0 ? 'delta-neg' : 'delta-pos'}>{fmtDelta(dMorale)}</small>
+        <div className="march-human-chip">
+          <span>MIND</span>
+          <strong className={`tone-${moraleState.tone}`}>{moraleState.label}</strong>
         </div>
-        <div className="travel-cell">
-          <span>FOOD</span>
-          <strong>{curFood.toFixed(1)}d</strong>
-          <small className="delta-neg">{dFood.toFixed(1)}d</small>
+        <div className="march-human-chip">
+          <span>PACK</span>
+          <strong className={`tone-${packState.tone}`}>{curFood.toFixed(1)}d ({packState.label})</strong>
         </div>
-        <div className="travel-cell">
-          <span>WATER</span>
-          <strong>{curWater}%</strong>
-          <small>{toRun.water - fromRun.water >= 0 ? 'Refilled' : fmtDelta(toRun.water - fromRun.water, '%')}</small>
+        <div className="march-human-chip">
+          <span>SHOES</span>
+          <strong className={`tone-${gearState.tone}`}>{gearState.label}</strong>
         </div>
-        <div className="travel-cell">
-          <span>SHOES/GEAR</span>
-          <strong>{curGear}%</strong>
-          <small className={dGear < 0 ? 'delta-neg' : 'delta-pos'}>{fmtDelta(dGear, '%')}</small>
-        </div>
-        <div className="travel-cell">
+        <div className="march-human-chip">
           <span>FUNDS</span>
           <strong>{formatMoney(curCash, trail)}</strong>
-          <small className={dCash < 0 ? 'delta-neg' : ''}>
-            {dCash === 0 ? 'No spend' : formatMoney(dCash, trail)}
-          </small>
         </div>
       </div>
 
-      {/* Chronological Trail Dispatch Feed */}
-      <div className="travel-feed" aria-live="polite">
-        {activeDispatches.map((item, i) => (
-          <div key={i} className="travel-feed-line">
-            <span className="mono" style={{ color: 'var(--stamp)', fontWeight: 700 }}>
-              •
-            </span>{' '}
-            {item.text}
-          </div>
+      {/* Chronological Trail Dispatches */}
+      <div className="travel-dispatch-box" aria-live="polite">
+        {activeDispatches.map((d, i) => (
+          <p key={i} className="travel-dispatch-line">
+            {d.text}
+          </p>
         ))}
       </div>
 
-      {/* Speed / Pause / Skip Bar */}
+      {/* Controls */}
       <div className="travel-controls">
         <span className="mono" style={{ fontSize: '0.75rem', color: 'var(--ink-muted)' }}>
-          {paused ? 'PAUSED' : `Hiking (${legDays}d leg · ~${secondsLeft}s)`}
+          {paused ? 'Paused' : `Arriving in ~${secondsLeft}s`}
         </span>
-        <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: '0.45rem' }}>
           <button
             type="button"
             className="btn btn-sm"
@@ -323,17 +345,17 @@ export function TravelAnimation({ trail, fromRun, toRun, fromWp, toWp, onComplet
           </button>
           <button
             type="button"
-            className="btn btn-sm"
+            className={`btn btn-sm ${speed === 2 ? 'btn-primary' : ''}`}
             onClick={() => {
               hapticTap();
               setSpeed((s) => (s === 1 ? 2 : 1));
             }}
           >
-            Speed: {speed}x
+            {speed === 2 ? '2× Fast' : '1× Pace'}
           </button>
           <button
             type="button"
-            className="btn btn-primary btn-sm"
+            className="btn btn-stamp btn-sm"
             onClick={() => {
               hapticTap();
               if (!finishedRef.current) {
