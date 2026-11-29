@@ -1,10 +1,10 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
-// Match GitHub Pages deployment base path (/zero-day/) so manifest id/start_url/scope,
-// Service Worker, and asset URLs resolve identically in preview and production.
+// Use portable relative base so the PWA works identically on GitHub Pages subpaths
+// (https://mlenarz1983.github.io/zero-day/), custom domain roots, and local previews.
 export default defineConfig({
-  base: '/zero-day/',
+  base: './',
   plugins: [react()],
   build: {
     outDir: 'dist',

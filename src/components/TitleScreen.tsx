@@ -7,11 +7,15 @@ interface Props {
   savedRuns: RunState[];
   passport: Record<string, PassportRecord>;
   seedInput: string;
+  isStandalone: boolean;
+  canNativeInstall: boolean;
   onChangeSeed: (seed: string) => void;
   onSelectTrail: (trailId: TrailId) => void;
   onResumeRun: (run: RunState) => void;
   onOpenPassport: () => void;
   onOpenSaves: () => void;
+  onOpenHelp: () => void;
+  onInstallClick: () => void;
 }
 
 function MiniElevationSpark({ trail }: { trail: TrailConfig }) {
@@ -48,11 +52,15 @@ export function TitleScreen({
   savedRuns,
   passport,
   seedInput,
+  isStandalone,
+  canNativeInstall,
   onChangeSeed,
   onSelectTrail,
   onResumeRun,
   onOpenPassport,
   onOpenSaves,
+  onOpenHelp,
+  onInstallClick,
 }: Props) {
   const latestActive = savedRuns.find((r) => r.status === 'active');
   const completedCount = Object.keys(passport).length;
@@ -71,11 +79,34 @@ export function TitleScreen({
           <div>
             <h1 className="masthead-title">ZERO DAY</h1>
             <p className="masthead-sub">
-              Long-Distance Thru-Hiking Field Sim · Offline Zine Edition · Real GPS & Elevation
+              Long-Distance Thru-Hiking Field Sim · Offline Zine Edition · Real GPS &amp; Elevation
             </p>
           </div>
         </div>
         <div className="masthead-actions">
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => {
+              hapticTap();
+              onOpenHelp();
+            }}
+            aria-label="How to Play"
+          >
+            ? How to Play
+          </button>
+          {!isStandalone && (
+            <button
+              type="button"
+              className={`btn btn-sm ${canNativeInstall ? 'btn-primary' : ''}`}
+              onClick={() => {
+                hapticTap();
+                onInstallClick();
+              }}
+            >
+              Install App
+            </button>
+          )}
           <button
             type="button"
             className="btn btn-sm"
@@ -224,7 +255,7 @@ export function TitleScreen({
         }}
       >
         <span>
-          Works 100% offline once loaded · Add to Home Screen on mobile · Keyboard &amp; TV D-pad ready.
+          100% offline once loaded · Installable on Mac, Windows, iOS &amp; Android · Touch &amp; keyboard friendly.
         </span>
         <span>Real WGS84 waypoints &amp; elevations inspired by Wikitrail.org, USGS &amp; OpenStreetMap.</span>
       </footer>

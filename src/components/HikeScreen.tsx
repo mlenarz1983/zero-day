@@ -38,6 +38,7 @@ interface Props {
   run: RunState;
   onUpdateRun: (next: RunState) => void;
   onOpenSaves: () => void;
+  onOpenHelp: () => void;
   onExitToTitle: () => void;
 }
 
@@ -64,10 +65,10 @@ type PendingConfirm = 'zero-day' | 'repair-gear' | 'cure-body' | 'camp-rest' | n
  *  - Living Woodcut Hiker Hero Panel (pack bulk, posture fatigue, facial expression, inner monologue, human tells)
  *  - Organic Continuity Weave: Tramily Shelter Register margin notes & Looming Threat banner
  *  - Inline Town Grocery Basket & Culinary Roulette Camp Kitchen directly below the sticky bar
- *  - 2-step Before→After Confirm/Cancel on Town Services & Camp Rest (zero "no undo" disclaimers)
+ *  - 2-step Before→After Confirm/Cancel on Town Services & Camp Rest
  *  - 1-tap Oregon Trail suspense on trail encounters (no stat-spoiling previews)
  */
-export function HikeScreen({ trail, run, onUpdateRun, onOpenSaves, onExitToTitle }: Props) {
+export function HikeScreen({ trail, run, onUpdateRun, onOpenSaves, onOpenHelp, onExitToTitle }: Props) {
   const [march, setMarch] = useState<ActiveMarch | null>(null);
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm>(null);
   const [showFoodDrawer, setShowFoodDrawer] = useState(false);
@@ -351,6 +352,18 @@ export function HikeScreen({ trail, run, onUpdateRun, onOpenSaves, onExitToTitle
             }}
           >
             Kit
+          </button>
+          <button
+            type="button"
+            className="topo-topbar-btn"
+            onClick={() => {
+              hapticTap();
+              onOpenHelp();
+            }}
+            aria-label="How to Play"
+            title="How to Play"
+          >
+            ?
           </button>
           <button
             type="button"

@@ -15,6 +15,7 @@ import { HikeScreen } from './components/HikeScreen';
 import { EndScreen } from './components/EndScreen';
 import { PassportModal } from './components/PassportModal';
 import { SaveSlotsModal } from './components/SaveSlotsModal';
+import { HelpModal, InstallModal, useInstallPrompt } from './components/HelpInstallModal';
 import type { ArchetypeId, PassportRecord, RunState, TrailId, TrailTheme } from './types/game';
 
 type Screen = 'title' | 'prep' | 'hike';
@@ -53,6 +54,10 @@ export default function App() {
   );
   const [showPassport, setShowPassport] = useState(false);
   const [showSaves, setShowSaves] = useState(false);
+  const [showHelp, setShowHelp] = useState(false);
+  const [showInstall, setShowInstall] = useState(false);
+
+  const installPrompt = useInstallPrompt();
 
   // Dynamically shift the USGS Topo Zine paper/ink palette to match the active trail
   useEffect(() => {
@@ -65,9 +70,9 @@ export default function App() {
     }
   }, [screen, selectedTrailId, activeRun]);
 
-  // Keyboard & TV Remote D-Pad arrow navigation across focusable controls
+  // Keyboard arrow & Escape navigation across focusable controls
   useEffect(() => {
-    function handleDpad(e: KeyboardEvent) {
+    function handleKeys(e: KeyboardEvent) {
       if (
         e.target instanceof HTMLInputElement ||
         e.target instanceof HTMLTextAreaElement
@@ -75,7 +80,9 @@ export default function App() {
         return;
       }
       if (e.key === 'Escape') {
-        if (showPassport) setShowPassport(false);
+        if (showHelp) setShowHelp(false);
+        else if (showInstall) setShowInstall(false);
+        else if (showPassport) setShowPassport(false);
         else if (showSaves) setShowSaves(false);
         return;
       }
@@ -98,9 +105,9 @@ export default function App() {
       focusables[nextIdx].focus();
     }
 
-    window.addEventListener('keydown', handleDpad);
-    return () => window.removeEventListener('keydown', handleDpad);
-  }, [showPassport, showSaves]);
+    window.addEventListener('keydown', handleKeys);
+    return () => window.removeEventListener('keydown', handleKeys);
+  }, [showHelp, showInstall, showPassport, showSaves]);
 
   function handleSelectTrail(trailId: TrailId) {
     setSelectedTrailId(trailId);
@@ -151,6 +158,14 @@ export default function App() {
     }
   }
 
+  async function handleInstallClick() {
+    if (installPrompt.canNativeInstall) {
+      await installPrompt.triggerNativeInstall();
+    } else {
+      setShowInstall(true);
+    }
+  }
+
   return (
     <div className="app-shell">
       {screen === 'title' && (
@@ -158,11 +173,15 @@ export default function App() {
           savedRuns={savedRuns}
           passport={passport}
           seedInput={seedInput}
+          isStandalone={installPrompt.isStandalone}
+          canNativeInstall={installPrompt.canNativeInstall}
           onChangeSeed={setSeedInput}
           onSelectTrail={handleSelectTrail}
           onResumeRun={handleResumeRun}
           onOpenPassport={() => setShowPassport(true)}
           onOpenSaves={() => setShowSaves(true)}
+          onOpenHelp={() => setShowHelp(true)}
+          onInstallClick={handleInstallClick}
         />
       )}
 
@@ -182,6 +201,7 @@ export default function App() {
           run={activeRun}
           onUpdateRun={handleUpdateRun}
           onOpenSaves={() => setShowSaves(true)}
+          onOpenHelp={() => setShowHelp(true)}
           onExitToTitle={() => setScreen('title')}
         />
       )}
@@ -210,6 +230,20 @@ export default function App() {
           onResume={handleResumeRun}
           onDelete={handleDeleteRun}
           onClose={() => setShowSaves(false)}
+        />
+      )}
+
+      {showHelp && <HelpModal onClose={() => setShowHelp(false)} />}
+
+      {showInstall && (
+        <InstallModal
+          platform={installPrompt.platform}
+          canNativeInstall={installPrompt.canNativeInstall}
+          onNativeInstall={async () => {
+            const ok = await installPrompt.triggerNativeInstall();
+            if (ok) setShowInstall(false);
+          }}
+          onClose={() => setShowInstall(false)}
         />
       )}
     </div>

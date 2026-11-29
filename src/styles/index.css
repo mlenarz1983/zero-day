@@ -2426,7 +2426,71 @@ button {
   }
 }
 
-/* Large TV / 10-foot viewing distance scaling */
+/* ---------- Help & Install Modals ---------- */
+
+.help-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  margin-bottom: 0.85rem;
+}
+
+.help-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+  padding: 0.55rem 0.7rem;
+  background: var(--paper);
+  border: 1.5px solid rgba(30, 39, 31, 0.32);
+  border-radius: var(--radius-sm);
+}
+
+.help-step strong {
+  display: block;
+  font-size: 0.94rem;
+  margin-bottom: 0.15rem;
+}
+
+.help-step p {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--ink-muted);
+  line-height: 1.4;
+}
+
+.help-footer-box {
+  padding: 0.6rem 0.75rem;
+  background: var(--paper-dark);
+  border: 1.5px dashed rgba(30, 39, 31, 0.4);
+  border-radius: 3px;
+  font-size: 0.74rem;
+  line-height: 1.45;
+  color: var(--ink);
+}
+
+.install-guide-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.install-guide-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.18rem;
+  padding: 0.62rem 0.75rem;
+  background: var(--paper);
+  border: 1.5px solid rgba(30, 39, 31, 0.35);
+  border-radius: var(--radius-sm);
+  font-size: 0.86rem;
+}
+
+.install-guide-item.highlighted {
+  border: 2px solid var(--accent);
+  background: var(--accent-soft);
+}
+
+/* Large desktop display scaling */
 @media (min-width: 1500px) {
   html {
     font-size: 18px;

@@ -1,10 +1,10 @@
 {
-  "id": "/zero-day/",
+  "id": "zero-day",
   "name": "ZERO DAY — Thru-Hiking Field Sim",
   "short_name": "ZERO DAY",
   "description": "A gritty, educational Oregon Trail-style thru-hiking sim across 7 iconic long-distance trails with real GPS coordinates and elevation profiles.",
-  "start_url": "/zero-day/",
-  "scope": "/zero-day/",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],
   "orientation": "any",
